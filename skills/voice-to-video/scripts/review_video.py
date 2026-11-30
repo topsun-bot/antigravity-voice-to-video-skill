@@ -199,8 +199,9 @@ def build_proxy(video_path: Path, proxy_path: Path, max_mb: float, duration: flo
 def run_gemini_api_review(video_path: Path, prompt: str, model: str) -> str:
     """Upload video via google-genai Files API and run multimodal audio-visual review."""
     from google import genai  # type: ignore
+    from google.genai import types  # type: ignore
 
-    client = genai.Client()
+    client = genai.Client(http_options=types.HttpOptions(timeout=45_000))
     uploaded = client.files.upload(file=str(video_path))
     try:
         state_name = getattr(getattr(uploaded, "state", None), "name", "")
@@ -214,9 +215,9 @@ def run_gemini_api_review(video_path: Path, prompt: str, model: str) -> str:
             uploaded = client.files.get(name=uploaded.name)
             state_name = getattr(getattr(uploaded, "state", None), "name", "")
 
-        # Prefer modern Interactions API with automatic 503 high-demand fallback
+        # Prefer modern Interactions API with automatic 503/timeout fallback
         fallback_models = [model] + [
-            m for m in ("gemini-4-hydrogen", "gemini-4-argon", "gemini-3.5-flash-lite") if m != model
+            m for m in ("gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-argon") if m != model
         ]
         last_err: Exception | None = None
         for idx, cand_model in enumerate(fallback_models):
@@ -232,6 +233,7 @@ def run_gemini_api_review(video_path: Path, prompt: str, model: str) -> str:
                             },
                             {"type": "text", "text": prompt},
                         ],
+                        timeout=45.0,
                     )
                     text = getattr(interaction, "output_text", None)
                     if text:
@@ -245,8 +247,9 @@ def run_gemini_api_review(video_path: Path, prompt: str, model: str) -> str:
                 return (getattr(response, "text", None) or str(response)).strip()
             except Exception as exc:
                 last_err = exc
-                msg = str(exc).lower()
-                if ("503" in msg or "unavailable" in msg or "high demand" in msg) and idx < len(fallback_models) - 1:
+                msg = (type(exc).__name__ + " " + str(exc)).lower()
+                transient = any(k in msg for k in ("503", "unavailable", "high demand", "timeout", "timed out"))
+                if transient and idx < len(fallback_models) - 1:
                     time.sleep(2)
                     continue
                 raise
