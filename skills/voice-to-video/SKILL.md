@@ -39,7 +39,7 @@ PY="$( [ -x "<SKILL_DIR>/.venv/bin/python" ] && echo "<SKILL_DIR>/.venv/bin/pyth
 
 ## Phase 2: 分镜脚本与独立只读审核（防抽卡）
 1. 参考 `references/script-template.md` 与 `references/prompt-craft.md` 创建 `<project_dir>/script.md` 与 `script.json`。
-2. **`>=4` 镜项目必过独立审核**：拉起全新只读 `research` 子智能体（仅传 `script.json` 路径）核查站位矛盾、敏感版权词、单镜塞多动作与时长匹配，输出「通过」再烧积分。
+2. **`>=4` 镜项目必过独立审核**：拉起全新只读 `research` 子智能体（仅传 `script.json` 路径）核查站位矛盾、敏感版权词、单镜塞多动作与时长匹配；若检出 P0/P1 阻断项，修完必须复审确认「通过」（最多 2 轮封顶）再烧积分。
 3. 仅在 `tts.enabled == true` 时运行 `generate_tts.py --script "<project_dir>/script.json"`；可选跑 `generate_videos.py --script "<project_dir>/script.json" --estimate-only` 预估积分。
 
 ## Phase 3: 真·动态 AI 视频生成

@@ -214,29 +214,44 @@ def run_gemini_api_review(video_path: Path, prompt: str, model: str) -> str:
             uploaded = client.files.get(name=uploaded.name)
             state_name = getattr(getattr(uploaded, "state", None), "name", "")
 
-        # Prefer modern Interactions API; fall back gracefully if older google-genai is installed
-        if hasattr(client, "interactions"):
-            interaction = client.interactions.create(
-                model=model,
-                input=[
-                    {
-                        "type": "video",
-                        "uri": uploaded.uri,
-                        "mime_type": getattr(uploaded, "mime_type", None) or "video/mp4",
-                    },
-                    {"type": "text", "text": prompt},
-                ],
-            )
-            text = getattr(interaction, "output_text", None)
-            if text:
-                return text.strip()
-            return str(interaction)
+        # Prefer modern Interactions API with automatic 503 high-demand fallback
+        fallback_models = [model] + [
+            m for m in ("gemini-4-hydrogen", "gemini-4-argon", "gemini-3.5-flash-lite") if m != model
+        ]
+        last_err: Exception | None = None
+        for idx, cand_model in enumerate(fallback_models):
+            try:
+                if hasattr(client, "interactions"):
+                    interaction = client.interactions.create(
+                        model=cand_model,
+                        input=[
+                            {
+                                "type": "video",
+                                "uri": uploaded.uri,
+                                "mime_type": getattr(uploaded, "mime_type", None) or "video/mp4",
+                            },
+                            {"type": "text", "text": prompt},
+                        ],
+                    )
+                    text = getattr(interaction, "output_text", None)
+                    if text:
+                        return text.strip()
+                    return str(interaction)
 
-        response = client.models.generate_content(
-            model=model,
-            contents=[uploaded, prompt],
-        )
-        return (getattr(response, "text", None) or str(response)).strip()
+                response = client.models.generate_content(
+                    model=cand_model,
+                    contents=[uploaded, prompt],
+                )
+                return (getattr(response, "text", None) or str(response)).strip()
+            except Exception as exc:
+                last_err = exc
+                msg = str(exc).lower()
+                if ("503" in msg or "unavailable" in msg or "high demand" in msg) and idx < len(fallback_models) - 1:
+                    time.sleep(2)
+                    continue
+                raise
+        assert last_err is not None
+        raise last_err
     finally:
         try:
             client.files.delete(name=uploaded.name)
