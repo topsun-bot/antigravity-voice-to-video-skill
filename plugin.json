@@ -1,6 +1,7 @@
 {
   "name": "antigravity-voice-to-video-skill",
-  "description": "Full-auto Google Flow Ultra (Omni 1.2 Flash 15s / Veo 3.1 Lite) cinematic video production plugin for Google Antigravity — supports Reference Video Storyboard & Master Audio Replacement, Background-Override Character Locking, Extend/Save-Frame continuity, live credit checks, PPT/PDF-to-video, optional Chinese TTS/subtitles, and 1080p/4K NLE assembly.",
+  "version": "4.0.0",
+  "description": "Minimalist, progressive-disclosure Google Flow Ultra (Omni 1.2 Flash 15s / Veo 3.1 Lite) cinematic video production plugin for Google Antigravity — supports Reference Video Storyboard & Master Audio Replacement, Flow Characters/Extend/Save-Frame continuity, PPT/PDF-to-video, 1080p/4K NLE assembly, ±3f cut-point QC, and Gemini audio-visual multimodal video review.",
   "author": {
     "name": "TOPSUN-BOT",
     "url": "https://github.com/topsun-bot"

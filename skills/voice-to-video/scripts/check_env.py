@@ -49,7 +49,10 @@ def check_binary(name: str) -> dict:
 
 
 def check_module(name: str) -> bool:
-    return importlib.util.find_spec(name) is not None
+    try:
+        return importlib.util.find_spec(name) is not None
+    except ModuleNotFoundError:
+        return False
 
 
 def find_cjk_font() -> str:
@@ -156,6 +159,12 @@ def main() -> int:
             "faster_whisper": {"available": check_module("faster_whisper"), "purpose": "本地快速录音转文字"},
             "boss_voice_clone_fish": {"configured": bool(os.environ.get("FISH_AUDIO_API_KEY"))},
             "boss_voice_clone_elevenlabs": {"configured": bool(os.environ.get("ELEVENLABS_API_KEY"))},
+        },
+        "multimodal_review": {
+            "mode": "gemini_api" if (has_gemini_key and check_module("google.genai")) else "gemini_web_proxy",
+            "google_genai_sdk": check_module("google.genai"),
+            "gemini_api_key_configured": has_gemini_key,
+            "note": "有 GEMINI_API_KEY + google-genai 自动 API 审片；否则 review_video.py 自动压出 <15MB 代理片供 Ultra 免费 gemini.google.com 审片",
         },
         "cjk_font": find_cjk_font(),
     }

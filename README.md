@@ -1,37 +1,30 @@
-# Antigravity Voice-to-Video & Google Flow Plugin (v3.3)
+# Antigravity Voice-to-Video & Google Flow Plugin (v4.0)
 
 [![Antigravity Plugin](https://img.shields.io/badge/Google%20Antigravity-Plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-面向 **Google Antigravity** 的全自动电影级视频制作插件：整合了 **Google Flow 站内深度制片**（默认 `Omni 1.2 Flash` 15 秒长镜头、资产三件套与先尾后首关键帧、参考图角色锁定 + 背景光影覆盖法、Characters 角色建档、Extend 延长、Save frame 尾帧接续、Manual Mode、实时积分读取、Checkpoint / Full-Auto 双模式、`/flow-sync` 零积分界面巡检）、**独立只读审核关卡防抽卡 + 切点 `±3 帧` 精检（`cuts_qc.jpg`）** 以及 **参考视频分镜拆解 & 原音轨无损直贴（`prep_v2v_segments.py` + `replace_audio: true`）、PPT/PDF 读稿、可选中文 AI 配音/字幕与 1080p/4K 本地合片**。
+面向 **Google Antigravity**（并兼容 Codex 本地技能）的极简全自动电影级视频制作插件：采用 **「极简主干 + 按需渐进披露 + 单一真相源」** 架构，打通从语音/文字策划、本地参考视频/MV 拆解、PPT/PDF 读稿、Google Flow Ultra 深度制片（`Omni 1.2 Flash` 15 秒长镜头）到 1080p/4K 本地非线性合片与 **视觉双表 + Gemini 连看带听多模态审片** 的完整闭环。
 
 ---
 
-## 核心设计原则（v3.3 工程化防抽卡质检 + `Omni 1.2 Flash` 15s 长镜头）
+## v4.0 核心升级亮点
 
-- **工程化防抽卡与双表视觉质检（v3.3 新增）**：
-  - **独立只读审核关卡**：多镜头项目提交生视频前，拉起独立只读 `research` 子智能体审核 `script.json`，提前拦截站位矛盾、版权敏感词与 AI 穿帮风险，绝不把文字/构图错误带到视频生图阶段烧积分；
-  - **切点 `±3 帧` 精检图（`cuts_qc.jpg`）**：`build_video.py` 自动对每个转场切点截取 `-3f / -1f | +1f / +3f` 四帧并拼出红线中缝精检表，一眼抓跳切、闪黑、鬼影与色偏；
-  - **电影导演提示词与反穿帮体系**：升级 `【站位】` 空间锚点、黄金分割 `38% / 62%` 构图、剧情群演错峰反应、逐秒时间轴写法、16 大 AI 穿帮避坑清单、资产三件套 / 先尾后首关键帧法，以及「能剪头尾先剪 → 最后才重抽」省积分原则。
-
-- **参考视频 / 音乐 MV 复刻管线（v3.2 新增）**：
-  - **`prep_v2v_segments.py`**：一键对本地参考视频提取完整无损原音轨（`master_audio.m4a`）、切段（默认 `-an` 无声切片）并自动生成全片视觉分镜接触表（`work/storyboard_ref/sheet_*.jpg`），Agent 逐段审图复刻真实光影色彩、人数队形与运镜节奏；
-  - **`build_video.py` `bgm.replace_audio: true`**：完整不间断原音轨直贴成片，零混音衰减与失真；
-  - **背景与光影强制覆盖法**：单张锁定角色参考图即可实现 100% 主体一致性 + 跨多场景高反差电影光影切换（紫霓虹走廊 / 霓虹楼梯 / 高空俯拍圆形聚光灯 / 暖金大舞室）。
-- **Google Flow 模型更新与实测避坑（2026-11 实测）**：
-  - 默认切换至 **`Omni 1.2 Flash`（最长 `15 秒` 单次直出 + `1080p` 高清重塑仅 +5 积分/15s，`<=10s` 免费）**，提前规避 `Veo 3.1 Fast / Quality` 与 `Omni 1.1 Flash` 于 2026-12-05 停用；
-  - 内置 **时长重置防呆**（Flow 每次提交后自动复位 8 秒）与 **Flow 网页端 `p=speech_edit` 边界说明**（跳过无效的真人视频上传 V2V，直接走分镜拆解 + 纯参考图 15 秒长镜头）。
-- **反模板化导演引擎（`director-playbooks.md`）**：
-  - **开拍前 10 秒定调卡**：宽泛需求先一次性对齐「3 个反差视觉方向」与「1080p / 4K 画质」，告别 Agent 瞎猜套壳；
-  - **4 类通用题材分流**（剧情微电影 / 写实真机纪录 / 节奏表演混剪 / PPT 商业解说）+ **反 AI 塑料味黑名单**（禁止无关霓虹雾、发光胸环与连续 3 镜重复运镜）。
-- **默认纯净动态成片**：默认**关闭**中文字幕、AI 中文配音与左上角磨砂章节角标，原生保留 **Omni 1.2 Flash** / Veo 的电影声景或完整原曲音轨；仅在用户明确需要解说/字幕（如 PPT 讲解）时按需开启。
-- **通用非线性时间线剪辑（`build_video.py`）**：支持同一段 Flow 素材按 `start`/`end`/`duration` 多段截取与 A/B-roll 交叉复用、支持每镜独立配置 `cut`/`dissolve`/`fadeblack` 转场、完整原音轨直贴（`replace_audio: true`）与无断层音频过渡（`acrossfade`），支持原生 **1080p / 4K** 导出（已移除 2K）。
-- **Google Flow 深度操控**：
-  - 直连 `https://flow.google.com/` + Fast-Path 登录态快检 + 自动关闭 `Flow Agent`（Manual Mode 防改提示词）；
-  - 支持专用 **Characters**（`/character`）、**`Extend` 延长镜头**、**`Save frame` 尾帧接下一镜**与在线局部修改；
-  - 读取页面实时 `Generating will use <N> credits` 扣分提示，支持 **Checkpoint（默认确认）** 与 **Full-Auto（全自动）** 两种自治模式；
-  - 内置只读 0 积分 `/flow-sync` 技能，Flow 改版时一键巡检并修复 UI 漂移。
-- **多输入 + 多引擎扩展**：支持语音/文字直接策划、**本地参考视频/MV 拆解（`prep_v2v_segments.py`）**、**PPTX/PDF 零依赖读稿（`parse_deck.py`）**，并保留 Gemini Veo 3.1 API / Vertex AI / 火山引擎即梦 Seedance API 并发后端。
+- **Gemini 连看带听多模态审片（v4.0 新增）**：
+  - 新增 `scripts/review_video.py` 与 `references/video-review-prompt.md`，补齐静态接触表「听不到语速与 BGM 盖人声、看不清动态穿帮」的盲区；
+  - 支持 **双模式自动切换**：配置 `GEMINI_API_KEY` + `google-genai` 时自动直连 Gemini 多模态审片并输出 `review_report.md`；无 Key 时自动压出 `<15MB` 带音频代理片 + 严格 10 维审片 Prompt，直接拖入 Google AI Ultra 免费的 `https://gemini.google.com/`（支持 `--mode qc` 成片质检与 `--mode raw` 原始素材 2 秒粗筛）；
+  - 内置 **时间戳防幻觉护栏**：AI 审片秒数先抽帧核实再裁剪，严守「能剪头尾先剪 → 调音/转场 → 最后才重抽单镜」。
+- **主干极简 + 按需加载 + 单一真相源（v4.0 架构重构）**：
+  - `rules/AGENTS.md` 精简至 **19 行**、`skills/voice-to-video/SKILL.md` 精简至 **60 行**，彻底消除规则与技能间的重复拷贝；
+  - 所有 Google Flow 实操细则统一收敛到 `skills/flow-scene-continuity/SKILL.md` 作为唯一真相源；
+  - 删除 4 个废弃/冗余文件（`stage_flow_uploads.py`、`run_pipeline.py`、`INSTALL_README.md`、`editing-backends.md`）。
+- **高杠杆提示词与导演升级**：
+  - `references/prompt-craft.md` 新增 **防色彩漂移锚定尾句**，锁死强风格/夜景/暖光镜头全程不漂回平淡白光；
+  - `references/director-playbooks.md` 在表演/MV 题材分支新增 **先定曲再卡点（Music-First）**，无论用户提供现成音乐还是用 Ultra 自带 Lyria 先出曲，均按真实乐句与副歌重拍分镜，不再死板按 15 秒一刀切。
+- **成熟底座全保留（v3.2–v3.3 实测验证）**：
+  - 默认纯净动态成片（字幕/AI 配音/章节角标默认关闭，按需开启）；
+  - 提交前独立只读 `research` 子智能体审核 `script.json` + 合片后 `contact_sheet.jpg` & 切点 `±3 帧` `cuts_qc.jpg`；
+  - 本地参考视频/MV 拆解（`prep_v2v_segments.py`）+ 原音轨无损直贴（`bgm.replace_audio: true`）+ `1080p`/`4k` 通用非线性剪辑（`build_video.py`）；
+  - `/flow-sync` 零积分只读巡检 Flow 改版。
 
 ---
 
@@ -58,24 +51,25 @@ bash ~/.gemini/config/plugins/antigravity-voice-to-video-skill/skills/voice-to-v
 
 ---
 
-## 插件结构
+## 插件结构（v4.0 极简目录）
 
 ```text
 .
-├── plugin.json                            # 标准 Antigravity Plugin 清单
+├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.0.0)
 ├── rules/
-│   └── AGENTS.md                          # 全局运营规则（纯净默认 / 1080p-4K / Fast-Path / Checkpoint-Auto）
+│   └── AGENTS.md                          # 极简全局铁律（<=30 行：纯净默认 / 单一真相源 / 质量闸门 / 安全边界）
 ├── skills/
-│   ├── voice-to-video/                    # 主制片流水线（语音/PPT -> 脚本 -> Flow/API -> 1080p/4K合片）
+│   ├── voice-to-video/                    # 极简 4 阶段主干流水线（<=75 行，按需加载 references/）
 │   │   ├── SKILL.md
 │   │   ├── examples/sample-script.json
 │   │   ├── references/
-│   │   │   ├── veo-prompt-guide.md        # Veo 3.1 / Omni 1.2 Flash 导演提示词与声景指南
-│   │   │   ├── script-template.md
-│   │   │   ├── google-video-engines.md
-│   │   │   └── editing-backends.md
-│   │   └── scripts/                       # build_video.py / parse_deck.py / generate_videos.py / ...
-│   ├── flow-scene-continuity/             # Flow 高级连续制片（Characters / Extend / Save frame / Inline Edit）
+│   │   │   ├── director-playbooks.md      # 10 秒定调卡、4 类题材语法、MV 先定曲与反塑料味
+│   │   │   ├── prompt-craft.md            # 6 要素提示词、防色彩漂移尾句、16 大 AI 穿帮避坑
+│   │   │   ├── video-review-prompt.md     # Gemini 连看带听 10 维审片 & 2 秒素材粗筛 Prompt
+│   │   │   ├── script-template.md         # script.json 完整字段规范
+│   │   │   └── google-video-engines.md    # Gemini API / Vertex AI / Seedance 并发后端
+│   │   └── scripts/                       # build_video.py / review_video.py / prep_v2v_segments.py / ...
+│   ├── flow-scene-continuity/             # Google Flow 唯一真相源（登录快检 / Omni 1.2 / Characters / Extend / 红线）
 │   │   └── SKILL.md
 │   └── flow-sync/                         # 手动触发 /flow-sync：零积分只读巡检 Flow 界面改版
 │       ├── SKILL.md

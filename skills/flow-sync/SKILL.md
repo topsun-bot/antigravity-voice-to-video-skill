@@ -24,4 +24,4 @@ description: >-
    - 专用 **Characters**（`/character`）与 Collections 入口
    - **Scenes / Clip Editor**（`Extend`、`Save frame`、Inline Edit 按钮文案）
    - 已有成片的下载子菜单（确认 `720p` / `1080p` / `4K` 名称与免费/付费积分标注）
-4. 将实测结果与当前插件中的 `rules/AGENTS.md`、`skills/voice-to-video/SKILL.md` 和 `skills/flow-scene-continuity/SKILL.md` 对比，列出差异清单（新增功能、文案变更、下线选项），经用户确认后自动修补插件文档。
+4. 将实测结果与当前插件的 Google Flow 唯一真相源 `skills/flow-scene-continuity/SKILL.md` 对比，列出差异清单（新增功能、文案变更、下线选项、积分变动），经用户确认后直接修补该文件即可（无需在多处重复同步）。
