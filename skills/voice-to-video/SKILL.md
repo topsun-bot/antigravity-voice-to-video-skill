@@ -2,59 +2,66 @@
 name: voice-to-video
 description: >-
   Full-auto Google Flow Ultra & Gemini Veo cinematic video production skill for
-  Google Antigravity. Minimalist 4-phase pipeline with progressive disclosure:
-  converts voice/text ideas, reference videos/MVs, or PPTX/PDF decks into
-  audited storyboards, real dynamic AI videos (via flow-scene-continuity or API
-  backends), clean 1080p/4K NLE assembly (subtitles/TTS strictly opt-in), and
-  visual + Gemini audio-visual multimodal review.
+  Google Antigravity. Progressive-disclosure 4-phase pipeline with mandatory
+  pre-flight 4-axis alignment & credit checkpoint, free unified Gemini 3.8 TTS
+  natural narration, real dynamic AI videos via flow-scene-continuity, exact-length
+  1080p/4K NLE assembly, and zero-round-cap non-downgraded audio-visual QA.
 ---
 
-# Voice-to-Video Cinema Pipeline (v4.0)
+# Voice-to-Video Cinema Pipeline (v4.1)
 
-> **两条铁律**：1) 严禁用静态图推拉冒充动态成片；2) 默认输出纯净动态片（字幕/配音/章节角标全关，保留原生 AI 声景或原音轨直贴），仅在用户明确要求解说/字幕时开启。
+> **三条铁律**：1) 严禁用静态图推拉冒充动态成片；2) **哪怕用户已给完整文案，开拍前也必须先用 1 次 `ask_question` 对齐「画风 + 画质 + 字幕 + 配音」并在扣分前确认点数**；3) 前期分镜审核与成片独立终审均**不设轮次上限、严禁降级 `flash-lite`**，修到无条件 `PASS`（0 P0 / 0 P1）才交付。
 
 ## 按需加载索引（只在进入对应环节时读取）
 
 | 何时读取 | 文件路径 | 用途 |
 | :--- | :--- | :--- |
-| 开拍定调 / 选题材 / MV 卡点 | [references/director-playbooks.md](./references/director-playbooks.md) | 10 秒定调卡、4 类题材语法、MV 先定曲、反塑料味与省积分修复 |
-| 写分镜 JSON 字段 | [references/script-template.md](./references/script-template.md) | `script.json` 结构与 `visual.type`（极简示例见 [sample-script.json](./examples/sample-script.json)） |
+| 开拍定调 / 选题材 / MV 卡点 | [references/director-playbooks.md](./references/director-playbooks.md) | 4 维强制对齐卡、4 类题材语法、MV 先定曲、反塑料味与省积分修复 |
+| 写分镜 JSON 字段 | [references/script-template.md](./references/script-template.md) | `script.json` 结构、`visual.hflip`、Gemini TTS 与零拆词字幕配置 |
 | 写镜头英文提示词 | [references/prompt-craft.md](./references/prompt-craft.md) | 6 要素公式、站位锚点、防色彩漂移尾句、16 大 AI 穿帮避坑表 |
-| 用 Google Flow 网页端生片 | 同插件 **`flow-scene-continuity`** 技能 | Flow 全部实操：登录快检、模型/时长防呆、Characters/Extend、`p=speech_edit` 红线 |
+| 用 Google Flow 网页端生片 | 同插件 **`flow-scene-continuity`** 技能 | Flow 全部实操：登录快检、站内 0 积分角色卡、防风控分批、Inline Edit、点数确认 |
 | 用 API 并发后端生片 | [references/google-video-engines.md](./references/google-video-engines.md) | Gemini API / Vertex AI / Seedance 并发配置 |
-| 合片后连看带听审片 / 粗筛 | [references/video-review-prompt.md](./references/video-review-prompt.md) | Gemini 多模态音画 10 维审片 Prompt、2 秒粗筛与时间戳核验护栏 |
+| 合片后连看带听审片 / 粗筛 | [references/video-review-prompt.md](./references/video-review-prompt.md) | 零降级多模态 10+ 维审片 Prompt、独立终审导演清单与时间戳核验护栏 |
 
 ## 0. 环境自检（`<SKILL_DIR>` 为本 `SKILL.md` 所在目录）
 ```bash
-PY="$( [ -x "<SKILL_DIR>/.venv/bin/python" ] && echo "<SKILL_DIR>/.venv/bin/python" || ( [ -x ".venv/bin/python" ] && echo ".venv/bin/python" || echo "python3" ) )"
+PY="$( [ -x "<SKILL_DIR>/.venv/bin/python" ] && echo "<SKILL_DIR>/.venv/bin/python" || ( [ -x ".venv/bin/python" ] && echo "<SKILL_DIR>/.venv/bin/python" || echo "python3" ) )"
 "$PY" "<SKILL_DIR>/scripts/check_env.py"   # 缺依赖时跑: bash "<SKILL_DIR>/scripts/setup.sh"
 ```
 
-## Phase 1: 定调与输入预处理
-1. 读取 `references/director-playbooks.md`；宽泛主题用一次 `ask_question` 对齐「3 个视觉方向 + `1080p`/`4k` 画质」，已有脚本/PPT/参考视频则跳过方向题。
+## Phase 1: 强制 4 维对齐与输入预处理
+1. 读取 `references/director-playbooks.md`；**无论是否已有完整脚本/逐字稿/PPT**，只要用户未在当前消息中全部明确指定，必须先发起 **1 次合并 `ask_question`** 对齐：
+   - **视觉画风**（给出 2–3 个反差明显的视觉方向，避免文案确定但画风跑偏）；
+   - **导出清晰度**（`1080p` 推荐默认 / `4K` 超分）；
+   - **字幕开关**（默认纯净无字幕 / 清晰中文字幕）；
+   - **配音与声线**（默认保留原生 AI 声景 / 自然男声 / 自然女声 / 指定风格）。
 2. 按输入类型预处理：
    - **PPT / PDF**：`"$PY" "<SKILL_DIR>/scripts/parse_deck.py" --input "<deck>" --out-dir "<project_dir>/work/deck" --render-slides`
-   - **本地参考视频 / MV**（严禁上传真人 `.mp4` 进 Flow 网页端）：`"$PY" "<SKILL_DIR>/scripts/prep_v2v_segments.py" --input "<ref.mp4>" --project-dir "<project_dir>" --chunk-seconds 15 --resolution 1080p`，随后用 `read_file` 审阅 `work/storyboard_ref/sheet_*.jpg`。
+   - **本地参考视频 / MV**（严禁上传真人 `.mp4` 进 Flow 网页端）：`"$PY" "<SKILL_DIR>/scripts/prep_v2v_segments.py" --input "<ref.mp4>" --project-dir "<project_dir>" --chunk-seconds 15 --resolution 1080p`，并用 `read_file` 审阅 `work/storyboard_ref/sheet_*.jpg`。
    - **录音口播**：`"$PY" "<SKILL_DIR>/scripts/transcribe_audio.py" --input "<audio>"`
 
-## Phase 2: 分镜脚本与独立只读审核（防抽卡）
-1. 参考 `references/script-template.md` 与 `references/prompt-craft.md` 创建 `<project_dir>/script.md` 与 `script.json`。
-2. **`>=4` 镜项目必过独立审核**：拉起全新只读 `research` 子智能体（仅传 `script.json` 路径）核查站位矛盾、敏感版权词、单镜塞多动作与时长匹配；若检出 P0/P1 阻断项，修完必须复审确认「通过」（最多 2 轮封顶）再烧积分。
-3. 仅在 `tts.enabled == true` 时运行 `generate_tts.py --script "<project_dir>/script.json"`；可选跑 `generate_videos.py --script "<project_dir>/script.json" --estimate-only` 预估积分。
+## Phase 2: 自然配音定长 + 分镜脚本 + 无上限独立只读审核
+1. **若开启解说配音（Audio-First）**：
+   - 有 `GEMINI_API_KEY` 时默认用 `generate_tts.py --engine gemini`（免费 `gemini-3.8-flash-lite-tts` `v1beta` Interactions API，按 3–4 幕连续合成同一声线再按静音谷精准切分，彻底消除音色跳变与机械腔，并省每日免费额度；无 Key 时自动回退 `edge-tts`）。
+   - **必听审**：用 `read_file` 直接试听全部配音片段，核对多音字、专业词与起止无吞字，并按实测配音时长反推每镜 Flow 时长（确保 `audio_dur + 0.35s <= flow_duration_sec <= 15s`）。
+2. 参考 `references/script-template.md` 与 `references/prompt-craft.md` 创建 `<project_dir>/script.md` 与 `script.json`。
+3. **`>=4` 镜项目必过无上限独立审核**：拉起全新只读 `research` 子智能体（`Model: "inherit"`，仅传 `script.json` 与 `prompt-craft.md`）核查空间轴线、版权词、单镜动作过载、负面词反触发、连续 `>=3` 镜同运镜与转场余量；**凡检出 P0/P1 阻断项必须修复并持续复审（不设 2 轮上限），直到获得无条件 `VERDICT: PASS` 再进入生片！**
 
-## Phase 3: 真·动态 AI 视频生成
-- **路径 A（默认 · 零额外 API 费）**：严格按同插件 **`flow-scene-continuity`** 技能通过 `browser` 子智能体操作 `https://flow.google.com/`，按选定清晰度（`1080p` / `4k`）逐镜下载归档至 `<project_dir>/work/generated_videos/scene_01.mp4`...
+## Phase 3: 站内 0 积分角色卡 + 点数确认 + 分批真·动态生片
+- **路径 A（默认 · 零额外 API 费）**：严格按 **`flow-scene-continuity`** 技能由 `browser` 子智能体（`Model: "flash"`）操作 `https://flow.google.com/`：
+  1. 先在 Flow 站内用 **`Nano Banana 2.1`（0 积分）** 生成多造型 `cast_sheet` 人物参考卡入库并用 `read_file` 验图（彻底规避浏览器在 Google 登录页的上传拦截）；
+  2. **开拍前点数确认（`checkpoint` 强门禁）**：向用户展示分镜摘要、人物卡预览及预计/实时消耗点数，获用户确认后再提交扣分视频生成（仅当用户明确要求全自动时跳过）；
+  3. **稳步分批 + 2fps 逐批精检**：大项目按 **3–4 镜/批**、提交间隔 8–10 秒稳步推进防风控；每批下载 `1080p 已高清重塑` 后立刻抽 **2fps 逐帧接触表** 检查穿帮与物体守恒，发现缺陷即刻保留旧版备份重拍或 `Inline Video Edit`。
 - **路径 B（已配 API Key）**：参考 `references/google-video-engines.md`，并发执行 `prepare_subjects.py` 与 `generate_videos.py --provider auto --concurrency 4`。
 
-## Phase 4: 非线性合片 + 三重质检（双图 + Gemini 连看带听审片）
-1. 本地合片（支持多段截取复用、`visual.speed`、逐镜转场、`bgm.replace_audio: true` 原音轨直贴）：
+## Phase 4: 精准等长合片 + 无上限零降级三重质检
+1. 本地合片（内置等长音频母带、零 `loudnorm+amix` 截尾、`visual.hflip` 镜像支持、零拆词中文字幕）：
    ```bash
    "$PY" "<SKILL_DIR>/scripts/build_video.py" --script "<project_dir>/script.json" --resolution 1080p  # 或 4k
    ```
-2. **静态双表视觉自检**：用 `read_file` 检查 `output/preview_frames/contact_sheet.jpg`（全片中点总览）与 `cuts_qc.jpg`（切点 `±3 帧` 精检）。
-3. **Gemini 连看带听音画审片**（补齐静态图听不到语速/BGM 盖人声、看不清动态形变的盲区）：
+2. **静态双表 + 旗舰分段直读自检**：用 `read_file` 检查 `contact_sheet.jpg`、`cuts_qc.jpg`（`±3 帧`），并运行：
    ```bash
-   "$PY" "<SKILL_DIR>/scripts/review_video.py" --video "<project_dir>/output/final.mp4" --script "<project_dir>/script.json"
+   "$PY" "<SKILL_DIR>/scripts/review_video.py" --video "<project_dir>/output/final.mp4" --script "<project_dir>/script.json" --chunk-seconds 65
    ```
-   - 有 `GEMINI_API_KEY` 自动直连 Gemini 多模态审片并输出 `review_report.md`；无 Key 自动压出 `<15MB` 带音频代理片 + `review_prompt.txt`，直接拖进 Ultra 免费的 `https://gemini.google.com/` 完成连看带听审片。
-4. **审片修复铁律**：AI 审片给出的时间戳先抽帧核实，再按「能剪 `start`/`duration` 先剪 → 调音量/换转场 → 最后才重抽单镜并保留旧版备份」顺序精修。
+   - 有 API Key 时仅用旗舰模型审片（**严禁降级 `flash-lite`**）；无论 API 是否可用，均会导出 `<6MB` 分段代理片供当前旗舰模型及独立终审子代理直接 `read_file` 连看带听！
+3. **无上限独立终审导演**：拉起全新只读 `research` 子智能体（`Model: "inherit"`，严禁降级）按 `references/video-review-prompt.md` 全片连看带听审阅所有分段代理片、双表、原始配音 WAV 与母带指标（音画差 `<5ms`、`-16~-18.5 LUFS`、`True Peak <= -1.0 dBFS`、物体/左右手佩戴守恒）。**检出任何 P0/P1 持续修复复审不设轮次上限，拿到无条件 `VERDICT: PASS` 后再交付用户。**

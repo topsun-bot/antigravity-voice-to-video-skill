@@ -196,8 +196,67 @@ def build_proxy(video_path: Path, proxy_path: Path, max_mb: float, duration: flo
     return proxy_path
 
 
+def build_review_chunks(video_path: Path, out_dir: Path, chunk_seconds: float, duration: float) -> list[dict]:
+    """Split long videos (>90s) into <6MB 540p/128k AAC review segments for direct flagship read_file auditing."""
+    if chunk_seconds <= 0 or duration <= max(90.0, chunk_seconds * 1.15):
+        return []
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return []
+
+    chunks: list[dict] = []
+    start = 0.0
+    idx = 1
+    while start < duration - 0.5:
+        end = min(duration, start + chunk_seconds)
+        seg_dur = max(0.5, end - start)
+        chunk_path = out_dir / f"review_part{idx}_{int(start):03d}s-{int(round(end)):03d}s.mp4"
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-v",
+            "error",
+            "-ss",
+            f"{start:.3f}",
+            "-t",
+            f"{seg_dur:.3f}",
+            "-i",
+            str(video_path),
+            "-vf",
+            "scale='if(gt(ih,540),-2,trunc(iw/2)*2)':'if(gt(ih,540),540,trunc(ih/2)*2)'",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "26",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-movflags",
+            "+faststart",
+            str(chunk_path),
+        ]
+        subprocess.run(cmd, check=True)
+        chunks.append(
+            {
+                "part": idx,
+                "start": round(start, 2),
+                "end": round(end, 2),
+                "path": str(chunk_path),
+                "size_mb": round(chunk_path.stat().st_size / (1024 * 1024), 2),
+            }
+        )
+        start = end
+        idx += 1
+    return chunks
+
+
 def run_gemini_api_review(video_path: Path, prompt: str, model: str) -> str:
-    """Upload video via google-genai Files API and run multimodal audio-visual review."""
+    """Upload video via google-genai Files API and run flagship multimodal audio-visual review."""
     from google import genai  # type: ignore
     from google.genai import types  # type: ignore
 
@@ -215,9 +274,9 @@ def run_gemini_api_review(video_path: Path, prompt: str, model: str) -> str:
             uploaded = client.files.get(name=uploaded.name)
             state_name = getattr(getattr(uploaded, "state", None), "name", "")
 
-        # Prefer modern Interactions API with automatic 503/timeout fallback
+        # Strictly flagship models only — never silently downgrade QA to lightweight/flash-lite models
         fallback_models = [model] + [
-            m for m in ("gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-argon") if m != model
+            m for m in ("gemini-4-hydrogen", "gemini-4-argon") if m != model
         ]
         last_err: Exception | None = None
         for idx, cand_model in enumerate(fallback_models):
@@ -300,9 +359,15 @@ def parse_args() -> argparse.Namespace:
         help="Always generate a 720p/15fps proxy even if input is already <= --max-mb.",
     )
     parser.add_argument(
+        "--chunk-seconds",
+        type=float,
+        default=65.0,
+        help="Auto-split videos >90s into <=6MB 540p review chunks of N seconds for flagship read_file QA (default: 65, 0 to disable).",
+    )
+    parser.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        help=f"Gemini model for API mode (default: {DEFAULT_MODEL}).",
+        help=f"Flagship Gemini model for API mode (default: {DEFAULT_MODEL}; never downgrade to lite).",
     )
     parser.add_argument(
         "--no-api",
@@ -347,6 +412,7 @@ def main() -> int:
         review_video = video_path
 
     review_size_mb = round(review_video.stat().st_size / (1024 * 1024), 2)
+    review_chunks = build_review_chunks(video_path, out_dir, args.chunk_seconds, meta["duration"])
     prompt = extract_prompt(args.mode) + format_script_context(script_path)
     prompt_file = out_dir / f"review_prompt_{args.mode}.txt"
     prompt_file.write_text(prompt, encoding="utf-8")
@@ -359,11 +425,12 @@ def main() -> int:
         "source_meta": meta,
         "review_video": str(review_video),
         "review_size_mb": review_size_mb,
+        "review_chunks": review_chunks,
         "proxy_generated": need_proxy,
         "prompt_file": str(prompt_file),
-        "backend": "gemini_web_manual",
+        "backend": "flagship_read_file_or_web",
         "report_file": "",
-        "next_step": "将 review_video 与 prompt_file 内容拖入 https://gemini.google.com/（Google AI Ultra 免费附带）连看带听审片；动手裁剪前务必先用 ffmpeg 抽帧核实 AI 给出的时间戳。",
+        "next_step": "请用当前旗舰模型主控 + 独立只读 research 子代理（Model='inherit'，严禁降级轻量模型，不设轮次上限直至 0 P0 / 0 P1 VERDICT: PASS）直接 read_file 观看 review_video / review_chunks，或拖入 https://gemini.google.com/ 连看带听审片；裁剪前务必先用 ffmpeg 抽帧核实时间戳。",
     }
 
     if has_key and not args.no_api:
@@ -404,6 +471,10 @@ def main() -> int:
             f"audio={'yes' if meta['has_audio'] else 'no'})"
         )
         print(f"[review_video] 审片视频: {review_video} ({review_size_mb} MB)")
+        if review_chunks:
+            print(f"[review_video] 分段审片包 ({len(review_chunks)} 段，供旗舰模型与独立 QA 子代理直接 read_file 连看带听):")
+            for ch in review_chunks:
+                print(f"  - Part {ch['part']} ({ch['start']:.0f}s–{ch['end']:.0f}s, {ch['size_mb']} MB): {ch['path']}")
         print(f"[review_video] 审片 Prompt: {prompt_file}")
         if result.get("report_file"):
             print(f"[review_video] 审片报告已保存: {report_file}")

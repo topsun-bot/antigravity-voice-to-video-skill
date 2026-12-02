@@ -1,19 +1,19 @@
-# Antigravity Voice-to-Video & Google Flow Operating Rules (v4.0)
+# Antigravity Voice-to-Video & Google Flow Operating Rules (v4.1)
 
 本规则在启用 `antigravity-voice-to-video-skill` 插件（或进入工作区）时始终生效。
 
-## 1. 纯净成片默认原则
-- **默认输出纯净动态电影画面**：中文字幕（`subtitles.enabled`）、AI 中文配音（`tts.enabled`）、章节角标（`chapter`）与文字片尾卡默认关闭，保留 AI 原生声景（`keep_audio: true`）或原音轨无损直贴（`bgm.replace_audio: true`）；仅在用户明确需要解说/字幕（如 PPT 演讲汇报）时开启。
-- **开拍前「10 秒定调卡」+ 画质二选一**：宽泛主题（无具体脚本/参考视频/PPT）必须用一次 `ask_question` 同时确认「3 个反差视觉方向」与导出清晰度（`1080p` 推荐默认 / `4k` 超分 +50 积分/镜）；已提供脚本、参考视频或 PPT 时跳过方向题，仅在未指定画质时确认 `1080p` / `4k`。
+## 1. 开拍前双门禁（不可跳过）
+- **4 维强制对齐（哪怕已有完整文案也必问）**：无论用户给的是宽泛想法、完整逐字稿、PPT 还是参考视频，在写分镜或生成任何画面/配音前，**必须用一次合并的 `ask_question` 对齐 4 项**：① **视觉画风**（2–3 个风格反差方向，文案不等于画风）；② **导出画质**（`1080p` 推荐默认 / `4K`）；③ **字幕开关**（默认纯净无字幕 vs 高清中文字幕）；④ **配音与音色**（默认保留原生声景 / 自然男声 / 自然女声 / 指定音色）。仅当用户在当前指令里已逐项明确指定时才省略对应子项。
+- **开拍前积分确认（`checkpoint` 默认强门禁）**：在 Google Flow 提交任何会扣分的视频生成或 `4K` 超分前，必须先汇报总镜数、预估/页面实时消耗点数，并展示分镜与 0 积分人物卡供用户确认后再扣第 1 点；仅当用户明确要求「全自动 / 不用确认直接拍完」时进入 `auto` 模式。
 
-## 2. 单一真相源与按需加载
-- **渐进式披露**：导演语法、提示词配方、防穿帮清单、API 引擎与审片标准统一按需读取 `skills/voice-to-video/references/`，不要在主干文档重复复制细则。
-- **Google Flow 唯一真相源**：全部 Flow 实操细则（首选模型、时长复位防呆、Characters / Extend / Save frame、背景覆盖法、`p=speech_edit` 边界、实时积分与下载归档）统一以 `skills/flow-scene-continuity/SKILL.md` 为准。
+## 2. 单一真相源、自然配音与按需加载
+- **渐进式披露**：导演手册、提示词、审片规范与脚本字段按需读取 `skills/voice-to-video/references/`；Google Flow 全部实操与防风控细则唯一以 `skills/flow-scene-continuity/SKILL.md` 为准。
+- **自然配音原则**：开启解说配音时，有 `GEMINI_API_KEY` 优先使用免费 `gemini-3.8-flash-lite-tts`（`v1beta` Interactions API，单一连续声线分幕合成为防跳变、防超每日免费额度），`edge-tts` 仅作离线兜底；所有配音必须经 `read_file` 逐段听审无误读、无机械腔后再合片。
 
-## 3. 质量闸门与自治模式
-- **防抽卡与三重验收**：多镜头项目（`>=4` 镜）生视频前优先拉起独立只读 `research` 子智能体审核 `script.json`；合片后必查 `contact_sheet.jpg`、`cuts_qc.jpg`（切点 `±3 帧`），并运行 `review_video.py` 做 **Gemini 连看带听音画审片**。修瑕严格遵守「先核对真实帧 → 能剪头尾先剪 → 调音/转场 → 最后才重抽单镜并保留旧版」。
-- **Checkpoint（默认）vs. Full-Auto**：默认在 Flow 读取页面实时扣分后暂停请用户确认再提交生成或 `4K` 超分；仅当用户明确要求“全自动 / full-auto / 一气呵成”时开启 `auto` 模式连续跑完。
+## 3. 无上限独立审校与永不降级质检
+- **前期脚本与终版成片均取消 2 轮上限**：`>=4` 镜项目在烧积分前必过独立只读 `research` 分镜审核；成片合片后必做 `contact_sheet.jpg`、`cuts_qc.jpg`（切点 `±3 帧`）、旗舰模型直读连看带听与独立只读终审导演全片复核（含物体守恒、左右手佩戴一致、读音字幕核对与音画等长母带检验）。**两阶段均反复修审直至拿到无条件 `VERDICT: PASS`（0 P0 / 0 P1），绝不设轮次封顶。**
+- **严禁降级 `flash-lite` 审片**：无论主代理、API 审片脚本还是独立只读审片子代理，均严禁降级使用 `flash-lite`（子代理固定 `Model: "inherit"`）；遇 API 503/超时则自动切分段代理片由旗舰模型直读审片。修瑕遵循「先抽帧核实 → 能剪头尾/水平镜像先修 → 调音/局部编辑 → 最后重拍单镜并保留旧版备份」。
 
-## 4. 不可逾越的安全边界（两种模式均生效）
+## 4. 不可逾越的安全边界（所有模式均生效）
 - 严禁通过 `page.evaluate` 读取 `document.cookie`、`localStorage` 或 `sessionStorage`。
-- 遇 **Google 登录认证页**（`accounts.google.com`）、**人机验证码（CAPTCHA）** 或 **积分耗尽/付费页（`PAYMENT_REQUIRED`）**，必须立即暂停交由用户在浏览器面板亲自完成，严禁绕过。
+- 遇 **Google 登录认证页**（`accounts.google.com`）、**人机验证码（CAPTCHA）**、**异常活动拦截** 或 **付费页（`PAYMENT_REQUIRED`）**，立即停止并上报用户，严禁绕过。

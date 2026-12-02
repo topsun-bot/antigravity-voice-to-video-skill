@@ -76,6 +76,87 @@ def probe_duration(path: Path) -> float:
     return float(out)
 
 
+def probe_stream_duration(path: Path, stream_sel: str = "v:0") -> float:
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                stream_sel,
+                "-show_entries",
+                "stream=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                str(path),
+            ],
+            text=True,
+        ).strip()
+        if out and out.upper() != "N/A":
+            return float(out)
+    except Exception:
+        pass
+    return probe_duration(path)
+
+
+def measure_integrated_lufs(path: Path) -> float | None:
+    """Measure integrated loudness (LUFS) via EBU R128 without altering duration."""
+    try:
+        proc = subprocess.run(
+            ["ffmpeg", "-v", "info", "-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        matches = re.findall(r"\bI:\s*(-?[0-9]+(?:\.[0-9]+)?)\s*LUFS", proc.stderr)
+        if matches:
+            return float(matches[-1])
+    except Exception:
+        pass
+    return None
+
+
+def build_master_audio_filter(
+    vdur: float,
+    bgm_idx: int | None,
+    bgm_vol: float,
+    measured_lufs: float | None = None,
+    target_lufs: float = -17.0,
+) -> str:
+    """Exact-length broadcast mastering graph without single-pass loudnorm truncation or amix -6dB drop."""
+    gain_db = 0.0
+    if measured_lufs is not None and -50.0 < measured_lufs < -1.0:
+        gain_db = max(-6.0, min(9.0, target_lufs - measured_lufs))
+
+    vo_chain = (
+        f"[0:a]aformat=sample_rates=44100:channel_layouts=stereo,"
+        f"volume={gain_db:.2f}dB,apad=whole_dur={vdur:.4f},atrim=0:{vdur:.4f}[vo]"
+    )
+    if bgm_idx is None:
+        return (
+            f"{vo_chain};"
+            f"[vo]alimiter=limit=0.84:level=false:attack=5:release=60,"
+            f"apad=whole_dur={vdur:.4f},atrim=0:{vdur:.4f}[aout]"
+        )
+
+    fade_in = min(1.2, max(0.2, vdur * 0.1))
+    fade_out = min(2.5, max(0.4, vdur * 0.15))
+    fade_out_st = max(0.0, vdur - fade_out)
+    return (
+        f"{vo_chain};"
+        f"[{bgm_idx}:a]aformat=sample_rates=44100:channel_layouts=stereo,"
+        f"atrim=0:{vdur:.4f},asetpts=PTS-STARTPTS,"
+        f"volume={bgm_vol:.3f},"
+        f"afade=t=in:st=0:d={fade_in:.3f},"
+        f"afade=t=out:st={fade_out_st:.3f}:d={fade_out:.3f}[bgm];"
+        f"[vo][bgm]amix=inputs=2:duration=first:normalize=0,"
+        f"alimiter=limit=0.84:level=false:attack=5:release=60,"
+        f"apad=whole_dur={vdur:.4f},atrim=0:{vdur:.4f}[aout]"
+    )
+
+
 def remove_silence(
     input_path: Path, output_path: Path, silence_db: float = -32.0, min_silence: float = 0.45, pad: float = 0.08
 ) -> None:
@@ -178,8 +259,8 @@ def parse_srt_cues(srt_path: Path) -> list[dict]:
 def srt_to_ass(srt_path: Path, ass_path: Path, width: int, height: int, sub_cfg: dict) -> None:
     scale = min(width, height) / 1080.0
     font_name = sub_cfg.get("font_name", "Noto Sans CJK SC")
-    font_size = max(24, int(round(int(sub_cfg.get("font_size", 44 if width >= height else 50)) * scale)))
-    margin_v = max(24, int(round(int(sub_cfg.get("margin_v", 54 if width >= height else 120)) * scale)))
+    font_size = max(24, int(round(int(sub_cfg.get("font_size", 50 if width >= height else 54)) * scale)))
+    margin_v = max(24, int(round(int(sub_cfg.get("margin_v", 50 if width >= height else 120)) * scale)))
     margin_lr = int(width * 0.06)
 
     header = f"""[Script Info]
@@ -191,7 +272,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{font_name},{font_size},&H00FFFFFF,&H000000FF,&H00101828,&H90000000,1,0,0,0,100,100,0,0,1,3,1,2,{margin_lr},{margin_lr},{margin_v},1
+Style: Default,{font_name},{font_size},&H00FFFFFF,&H000000FF,&H000A0A0A,&H65000000,-1,0,0,0,100,100,1.2,0,1,2.8,1.8,2,{margin_lr},{margin_lr},{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -276,15 +357,10 @@ def burn_cinema_pill_subtitles(
         )
         cur_v = next_v
 
-    if bgm_idx is not None:
-        filter_steps.append(
-            f"[0:a]loudnorm=I=-16:TP=-1.5:LRA=11[vo];"
-            f"[{bgm_idx}:a]volume={bgm_vol:.3f}[bgm];"
-            f"[vo][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]"
-        )
-        audio_map = "[aout]"
-    else:
-        audio_map = "0:a:0"
+    vdur = probe_stream_duration(input_mp4, "v:0")
+    measured_lufs = measure_integrated_lufs(input_mp4)
+    filter_steps.append(build_master_audio_filter(vdur, bgm_idx, bgm_vol, measured_lufs=measured_lufs))
+    audio_map = "[aout]"
 
     fc_script = work_dir / "pill_subs_filter.txt"
     fc_script.write_text(";\n".join(filter_steps) + "\n", encoding="utf-8")
@@ -334,25 +410,24 @@ def burn_ass_subtitles(
         else:
             cmd.extend(["-stream_loop", "-1", "-i", str(bgm_file)])
 
+    vdur = probe_stream_duration(input_mp4, "v:0")
     v_filter = f"ass='{escape_filter_path(ass_path)}'" if ass_path else None
     if has_bgm and replace_audio:
         if v_filter:
             cmd.extend(["-vf", v_filter])
         cmd.extend(["-map", "0:v:0", "-map", "1:a:0", "-shortest"])
-    elif has_bgm:
-        a_filter = (
-            f"[0:a]loudnorm=I=-16:TP=-1.5:LRA=11[vo];"
-            f"[1:a]volume={bgm_vol:.3f}[bgm];"
-            f"[vo][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+    else:
+        measured_lufs = measure_integrated_lufs(input_mp4)
+        a_filter = build_master_audio_filter(
+            vdur=vdur,
+            bgm_idx=1 if has_bgm else None,
+            bgm_vol=bgm_vol,
+            measured_lufs=measured_lufs,
         )
         if v_filter:
             cmd.extend(["-filter_complex", f"[0:v]{v_filter}[vout];{a_filter}", "-map", "[vout]", "-map", "[aout]"])
         else:
             cmd.extend(["-filter_complex", a_filter, "-map", "0:v:0", "-map", "[aout]"])
-    else:
-        if v_filter:
-            cmd.extend(["-vf", v_filter])
-        cmd.extend(["-map", "0:v:0", "-map", "0:a:0"])
 
     cmd.extend(
         [
@@ -610,10 +685,11 @@ def render_scene_clip(
         if not img_path.exists():
             raise FileNotFoundError(f"Scene {sid} image not found: {img_path}")
         frames = max(1, int(round(dur * fps)))
+        hflip_filter = "hflip," if visual.get("hflip") else ""
         if visual.get("zoom", True):
             vf = (
                 f"scale={width*2}:{height*2}:force_original_aspect_ratio=increase,"
-                f"crop={width*2}:{height*2},"
+                f"crop={width*2}:{height*2},{hflip_filter}"
                 f"zoompan=z='min(zoom+0.00055,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
                 f"d={frames}:s={width}x{height}:fps={fps},"
                 f"fade=t=in:st=0:d=0.2,format=yuv420p"
@@ -621,7 +697,7 @@ def render_scene_clip(
         else:
             vf = (
                 f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-                f"crop={width}:{height},fade=t=in:st=0:d=0.2,format=yuv420p"
+                f"crop={width}:{height},{hflip_filter}fade=t=in:st=0:d=0.2,format=yuv420p"
             )
         run_ffmpeg(
             [
@@ -680,11 +756,13 @@ def render_scene_clip(
             else:
                 stream_loop_args = ["-stream_loop", "-1"]
 
+        # Optional zero-cost horizontal mirror (e.g. wearable handedness alignment)
+        hflip_filter = "hflip," if visual.get("hflip") else ""
         # Only fade in from black on Scene 1 (or when explicitly requested); avoid black blinks on hard cuts
         fade_in = "fade=t=in:st=0:d=0.3," if (scene_idx == 1 or visual.get("fade_in")) else ""
         vf = (
             f"{pts_filter}scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},fps={fps},{fade_in}format=yuv420p"
+            f"crop={width}:{height},{hflip_filter}fps={fps},{fade_in}format=yuv420p"
         )
         # Detect whether source video actually contains an audio stream
         has_src_audio = bool(
@@ -704,6 +782,7 @@ def render_scene_clip(
                 text=True,
             ).strip()
         )
+        native_vol = float(visual.get("native_audio_volume", 0.18))
         fade_out_st = max(0.05, dur - 0.04)
         anti_click = f"afade=t=in:st=0:d=0.03,afade=t=out:st={fade_out_st:.3f}:d=0.04"
         cmd = ["ffmpeg", "-y", *stream_loop_args, "-ss", f"{start:.3f}", "-i", str(vid_path), "-i", str(audio_file), "-t", f"{dur:.3f}"]
@@ -711,7 +790,14 @@ def render_scene_clip(
             cmd.extend(
                 [
                     "-filter_complex",
-                    f"[0:v]{vf}[vout];[1:a]volume=1.0[vo];[0:a]volume=0.30,apad[bg];[vo][bg]amix=inputs=2:duration=first,{anti_click}[aout]",
+                    (
+                        f"[0:v]{vf}[vout];"
+                        f"[1:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=1.0[vo];"
+                        f"[0:a]aformat=sample_rates=44100:channel_layouts=stereo,"
+                        f"volume={native_vol:.3f},alimiter=limit=0.45:attack=3:release=40,apad[bg];"
+                        f"[vo][bg]amix=inputs=2:duration=first:normalize=0,"
+                        f"alimiter=limit=0.88:level=false,{anti_click}[aout]"
+                    ),
                     "-map",
                     "[vout]",
                     "-map",
@@ -1140,7 +1226,13 @@ def build_from_script(script_path: Path, resolution_override: str | None = None,
         verbose=verbose,
     )
 
+    v_dur = probe_stream_duration(final_mp4, "v:0")
+    a_dur = probe_stream_duration(final_mp4, "a:0")
+    delta_ms = abs(v_dur - a_dur) * 1000.0
+    final_lufs = measure_integrated_lufs(final_mp4)
+    lufs_str = f"{final_lufs:.1f} LUFS" if final_lufs is not None else "N/A"
     print(f"Rendered final video: {final_mp4} ({total_final:.2f}s, {width}x{height}@{fps}fps)")
+    print(f"Master QC: video={v_dur:.3f}s, audio={a_dur:.3f}s (delta={delta_ms:.1f}ms) | loudness={lufs_str}")
     print(f"Preview frames & contact sheet: {contact_sheet}")
     if cuts_qc:
         print(f"Cut-point ±3f QC sheet: {cuts_qc}")

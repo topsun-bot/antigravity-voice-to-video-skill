@@ -1,30 +1,28 @@
-# Antigravity Voice-to-Video & Google Flow Plugin (v4.0)
+# Antigravity Voice-to-Video & Google Flow Plugin (v4.1)
 
 [![Antigravity Plugin](https://img.shields.io/badge/Google%20Antigravity-Plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-面向 **Google Antigravity**（并兼容 Codex 本地技能）的极简全自动电影级视频制作插件：采用 **「极简主干 + 按需渐进披露 + 单一真相源」** 架构，打通从语音/文字策划、本地参考视频/MV 拆解、PPT/PDF 读稿、Google Flow Ultra 深度制片（`Omni 1.2 Flash` 15 秒长镜头）到 1080p/4K 本地非线性合片与 **视觉双表 + Gemini 连看带听多模态审片** 的完整闭环。
+面向 **Google Antigravity**（并兼容 Codex 本地技能）的全自动电影级视频制作插件：采用 **「极简主干 + 按需渐进披露 + 单一真相源」** 架构，打通从创意/完整文案策划、本地参考视频/MV 拆解、PPT/PDF 读稿、Google Flow Ultra 深度制片（`Nano Banana 2.1` 0 积分锚定定妆照 + `Omni 1.2 Flash` 15 秒长镜头 + `Inline Video Edit`）到自然人声旁白、广播级本地合片与 **无上限旗舰级独立审片闭环** 的完整链路。
 
 ---
 
-## v4.0 核心升级亮点
+## v4.1 核心升级亮点
 
-- **Gemini 连看带听多模态审片（v4.0 新增）**：
-  - 新增 `scripts/review_video.py` 与 `references/video-review-prompt.md`，补齐静态接触表「听不到语速与 BGM 盖人声、看不清动态穿帮」的盲区；
-  - 支持 **双模式自动切换**：配置 `GEMINI_API_KEY` + `google-genai` 时自动直连 Gemini 多模态审片并输出 `review_report.md`；无 Key 时自动压出 `<15MB` 带音频代理片 + 严格 10 维审片 Prompt，直接拖入 Google AI Ultra 免费的 `https://gemini.google.com/`（支持 `--mode qc` 成片质检与 `--mode raw` 原始素材 2 秒粗筛）；
-  - 内置 **时间戳防幻觉护栏**：AI 审片秒数先抽帧核实再裁剪，严守「能剪头尾先剪 → 调音/转场 → 最后才重抽单镜」。
-- **主干极简 + 按需加载 + 单一真相源（v4.0 架构重构）**：
-  - `rules/AGENTS.md` 精简至 **19 行**、`skills/voice-to-video/SKILL.md` 精简至 **60 行**，彻底消除规则与技能间的重复拷贝；
-  - 所有 Google Flow 实操细则统一收敛到 `skills/flow-scene-continuity/SKILL.md` 作为唯一真相源；
-  - 删除 4 个废弃/冗余文件（`stage_flow_uploads.py`、`run_pipeline.py`、`INSTALL_README.md`、`editing-backends.md`）。
-- **高杠杆提示词与导演升级**：
-  - `references/prompt-craft.md` 新增 **防色彩漂移锚定尾句**，锁死强风格/夜景/暖光镜头全程不漂回平淡白光；
-  - `references/director-playbooks.md` 在表演/MV 题材分支新增 **先定曲再卡点（Music-First）**，无论用户提供现成音乐还是用 Ultra 自带 Lyria 先出曲，均按真实乐句与副歌重拍分镜，不再死板按 15 秒一刀切。
-- **成熟底座全保留（v3.2–v3.3 实测验证）**：
-  - 默认纯净动态成片（字幕/AI 配音/章节角标默认关闭，按需开启）；
-  - 提交前独立只读 `research` 子智能体审核 `script.json` + 合片后 `contact_sheet.jpg` & 切点 `±3 帧` `cuts_qc.jpg`；
-  - 本地参考视频/MV 拆解（`prep_v2v_segments.py`）+ 原音轨无损直贴（`bgm.replace_audio: true`）+ `1080p`/`4k` 通用非线性剪辑（`build_video.py`）；
-  - `/flow-sync` 零积分只读巡检 Flow 改版。
+- **开拍前强制对齐 + 点数闸门（硬规则）**：
+  - **哪怕用户已提供完整文案 / PPT / 参考视频**，在写 `script.json` 或生成任何素材前，必须先合并发起 **1 次 `ask_question`** 对齐 4 项核心偏好：**画风方向（文案内容 ≠ 视觉风格，必给 2–3 个反差选项）、输出画质（默认推荐 `1080p` vs `4K`）、字幕开关、配音与音色方案**；
+  - 扣减第 1 个 Flow 积分前，默认先展示分镜清单 + 预估/实时积分数 + 0 积分 `cast_sheet` 定妆照获用户确认（仅用户明确要求“全程自动”时可跳过点数确认，但画风偏好仍须对齐）。
+- **免费自然人声 TTS + 整批连续合成（`generate_tts.py` v4.1）**：
+  - 默认切换至免费自然人声 **`gemini-3.8-flash-lite-tts`**（`v1beta` Interactions API，Free Tier `$0`；可选 `gemini-2.5-flash-preview-tts`，`edge-tts` 仅作离线兜底）；
+  - **整批连续合成 + 静音谷自动切分**（默认 `--batch-size 6`）：把多镜旁白用段落停顿一次合成后自动按停顿切分为 `scene_XX.wav`，彻底锁死全片唯一音色语感并省下 80% 免费 RPD 配额；支持 `--audition` 10 秒先试听、`--only-scenes` 单镜重配、以及中文意群自然断行（支持 `subtitle_lines` 手动断行）；合片前必须用 `read_file` 亲自试听原始音频核查发音与音色一致。
+- **不设轮次上限 & 严禁降级 `flash-lite` 审片闸门**：
+  - **前期分镜独立审稿（`research`）** 与 **后期成片独立审片（`research`）** 均**取消 2 轮上限**，必须严格持续修改并复审直至独立 QA 给出 **0 P0、0 P1 的无条件 `VERDICT: PASS`**；
+  - 独立审片子代理强制 `Model: "inherit"`，并从 `review_video.py` 彻底移除 `flash-lite` 降级回退；长片自动导出 `<=6MB` 540p/128k 分段审片视频（`--chunk-seconds 65`），直接供旗舰主控与独立 QA `read_file` 连看带听，重点查杀穿戴物左右手穿帮、多物体重复、中文错读、AI 乱码及音画不同步。
+- **广播级等长母带合成 + 零成本镜像修复（`build_video.py` v4.1）**：
+  - 彻底修复 `loudnorm + amix` 单遍叠加导致的片尾截断与 `-6 dB` 响度塌陷，改用 `ebur128` 实测静态增益 + `normalize=0` + 平滑 BGM 淡入淡出 + `alimiter` + 精确 `apad/atrim`，锁定 `abs(video_dur - audio_dur) < 5ms`、响度 `-16 ~ -18.5 LUFS`、`True Peak <= -1.0 dBFS`；
+  - 新增 `visual.hflip: true`（零积分镜像修复左右手穿帮，同场景成组镜像保轴线）与 `visual.native_audio_volume`（精准控制原声底噪），同步升级清晰无遮挡默认 ASS 字幕样式。
+- **Google Flow 实战防呆（`flow-scene-continuity` v4.1）**：
+  - 优先在 Flow 内用 `Nano Banana 2.1`（0 积分）出 `cast_sheet` 并严格校验穿戴物左右手；严格单步节奏每批 3–4 镜防人机验证；单元素瑕疵优先用 `Inline Video Edit` 或局部干净背景帧合成修复，再考虑整镜重抽。
 
 ---
 
@@ -51,25 +49,25 @@ bash ~/.gemini/config/plugins/antigravity-voice-to-video-skill/skills/voice-to-v
 
 ---
 
-## 插件结构（v4.0 极简目录）
+## 插件结构（v4.1 极简目录）
 
 ```text
 .
-├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.0.0)
+├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.1.0)
 ├── rules/
-│   └── AGENTS.md                          # 极简全局铁律（<=30 行：纯净默认 / 单一真相源 / 质量闸门 / 安全边界）
+│   └── AGENTS.md                          # 极简全局铁律（强制 4 轴对齐 / 点数确认 / 免费自然配音 / 无上限旗舰审片 / 安全边界）
 ├── skills/
-│   ├── voice-to-video/                    # 极简 4 阶段主干流水线（<=75 行，按需加载 references/）
+│   ├── voice-to-video/                    # 极简 4 阶段主干流水线（按需加载 references/）
 │   │   ├── SKILL.md
 │   │   ├── examples/sample-script.json
 │   │   ├── references/
-│   │   │   ├── director-playbooks.md      # 10 秒定调卡、4 类题材语法、MV 先定曲与反塑料味
-│   │   │   ├── prompt-craft.md            # 6 要素提示词、防色彩漂移尾句、16 大 AI 穿帮避坑
-│   │   │   ├── video-review-prompt.md     # Gemini 连看带听 10 维审片 & 2 秒素材粗筛 Prompt
-│   │   │   ├── script-template.md         # script.json 完整字段规范
+│   │   │   ├── director-playbooks.md      # 4 轴定调卡、4 类题材语法、MV 先定曲与零成本/局部修补阶梯
+│   │   │   ├── prompt-craft.md            # 6 要素提示词、防色彩漂移尾句、16 大穿帮避坑（含左右手与防厘米乱码）
+│   │   │   ├── video-review-prompt.md     # 12 维旗舰级连看带听审片 & 2 秒素材粗筛（无上限、禁降级）
+│   │   │   ├── script-template.md         # script.json v2.1 完整字段规范（含 Gemini TTS / subtitle_lines / hflip）
 │   │   │   └── google-video-engines.md    # Gemini API / Vertex AI / Seedance 并发后端
-│   │   └── scripts/                       # build_video.py / review_video.py / prep_v2v_segments.py / ...
-│   ├── flow-scene-continuity/             # Google Flow 唯一真相源（登录快检 / Omni 1.2 / Characters / Extend / 红线）
+│   │   └── scripts/                       # generate_tts.py / build_video.py / review_video.py / prep_v2v_segments.py / ...
+│   ├── flow-scene-continuity/             # Google Flow 唯一真相源（点数确认 / 0 积分定妆照 / Omni 1.2 / 冷静节流 / Inline Edit）
 │   │   └── SKILL.md
 │   └── flow-sync/                         # 手动触发 /flow-sync：零积分只读巡检 Flow 界面改版
 │       ├── SKILL.md
