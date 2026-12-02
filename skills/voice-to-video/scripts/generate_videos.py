@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Concurrent multi-engine AI video orchestrator (Google-first priority).
+"""Concurrent multi-engine AI video orchestrator (Google-first priority, v4.1).
 
 Priority order in `auto` mode:
-  1. google_veo_gemini  -> Official Gemini API Veo 3.1 (:predictLongRunning + up to 3 referenceImages)
-  2. google_veo_vertex  -> Official Vertex AI Veo 3.1 (gcloud auth)
-  3. google_flow        -> Exports batch queue for Google Flow Ultra (10,000 monthly credits)
-  4. volcengine_seedance / kling / runway -> Optional backup REST providers
-  5. kenburns           -> Zero-cost cinematic Ken Burns animation from locked first-frame keyframes
+  1. google_veo_gemini   -> Official Gemini API Veo 3.1 (:predictLongRunning + up to 3 referenceImages)
+  2. google_veo_vertex   -> Official Vertex AI Veo 3.1 (gcloud auth)
+  3. volcengine_seedance -> Optional backup Volcengine Ark / Jimeng Seedance API
+  4. google_flow         -> Exports batch queue for Google Flow Ultra (Omni 1.2 Flash 3-15s / Veo 3.1 Lite)
 
 Features:
   - ThreadPoolExecutor concurrent dispatch & async job polling
   - Thread-safe checkpointing (`work/video_jobs.json`) for zero-waste resume
   - Pre-flight cost & credit estimator (`--estimate-only`)
-  - Single-scene regeneration (`--scenes 02,05 --force`) for fast boss revisions
+  - Single-scene regeneration (`--scenes 02,05 --force`)
 """
 
 from __future__ import annotations
@@ -38,7 +37,19 @@ STATE_LOCK = threading.Lock()
 # Approximate reference pricing (used for pre-flight budget estimation)
 VEO_API_PRICE_PER_SEC_NO_AUDIO = {"lite": 0.04, "fast": 0.10, "quality": 0.20}
 VEO_API_PRICE_PER_SEC_AUDIO = {"lite": 0.07, "fast": 0.20, "quality": 0.40}
-FLOW_ULTRA_CREDITS_PER_CLIP = {"lite": 5, "fast": 10, "quality": 100}
+# Google Flow Ultra (Omni 1.2 Flash primary: 8s≈24, 10s≈30, 15s≈60; 1080p upscale +0 for <=10s, +5 for 11-15s)
+FLOW_OMNI_CREDITS_BY_SEC = {8: 24, 10: 30, 15: 60}
+
+
+def estimate_flow_clip_credits(dur_sec: float, tier: str = "omni") -> tuple[int, int, int]:
+    """Return (snapped_flow_sec, gen_credits, upscale_1080p_credits) for Google Flow Ultra."""
+    if tier == "lite":
+        return (8, 5, 0)
+    if dur_sec > 10.5:
+        return (15, 60, 5)
+    if dur_sec > 8.2:
+        return (10, 30, 0)
+    return (8, 24, 0)
 
 
 def encode_file_b64(path: Path) -> tuple[str, str]:
@@ -75,8 +86,6 @@ def resolve_provider(requested: str) -> str:
         return "google_veo_vertex"
     if os.environ.get("VOLCENGINE_API_KEY"):
         return "volcengine_seedance"
-    if os.environ.get("RUNWAYML_API_SECRET"):
-        return "runway"
     return "google_flow"
 
 
@@ -283,87 +292,18 @@ def generate_via_volcengine_seedance(
     raise TimeoutError(f"Seedance task {task_id} timed out")
 
 
-def generate_via_kenburns_fallback(
-    scene: dict,
-    out_path: Path,
-    project_dir: Path,
-    aspect_ratio: str,
-    fps: int = 24,
-) -> dict:
-    """Zero-cost local fallback: smooth cinema Ken Burns camera motion from first-frame keyframe."""
-    visual = scene.get("visual", {})
-    kf_rel = str(visual.get("first_frame", "")).strip()
-    kf_path = (project_dir / kf_rel) if kf_rel else None
-    if not kf_path or not kf_path.exists():
-        raise FileNotFoundError(
-            f"Scene {scene.get('id')} missing first_frame '{kf_rel}'. Run prepare_subjects.py first."
-        )
-
-    size_map = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
-    w, h = size_map.get(aspect_ratio, (1920, 1080))
-    dur = max(3.0, float(scene.get("duration", 5.5)))
-    frames = max(1, int(round(dur * fps)))
-
-    # Alternate subtle dolly-in / subtle pan motion across scenes for natural film pacing
-    sid_num = int("".join(ch for ch in str(scene.get("id", "1")) if ch.isdigit()) or "1")
-    if sid_num % 2 == 1:
-        zoom_expr = "min(zoom+0.00055,1.08)"
-        x_expr = "iw/2-(iw/zoom/2)"
-        y_expr = "ih/2-(ih/zoom/2)"
-    else:
-        zoom_expr = "if(eq(on,1),1.08,max(zoom-0.00055,1.0))"
-        x_expr = "iw/2-(iw/zoom/2)+on*0.25"
-        y_expr = "ih/2-(ih/zoom/2)"
-
-    vf = (
-        f"scale={w*2}:{h*2}:force_original_aspect_ratio=increase,"
-        f"crop={w*2}:{h*2},"
-        f"zoompan=z='{zoom_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={w}x{h}:fps={fps},"
-        f"format=yuv420p"
-    )
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-loop",
-            "1",
-            "-i",
-            str(kf_path),
-            "-t",
-            f"{dur:.3f}",
-            "-vf",
-            vf,
-            "-r",
-            str(fps),
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "19",
-            "-an",
-            str(out_path),
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        check=True,
-    )
-    return {"provider": "kenburns_fallback", "source_keyframe": kf_rel, "duration": dur}
-
-
 def export_google_flow_queue(script_path: Path, data: dict, subjects_map: dict[str, Path]) -> dict:
-    """Export structured queue for Google Flow Ultra (10,000 monthly credits, half-price Veo Fast/Lite)."""
+    """Export structured queue for Google Flow Ultra (Omni 1.2 Flash 3-15s / Veo 3.1 Lite)."""
     project_dir = script_path.parent
     style_bible = str(data.get("style_bible", ""))
     prod_cfg = data.get("production", {})
-    default_tier = str(prod_cfg.get("veo_tier", "fast")).lower()
+    default_model = str(prod_cfg.get("flow_model", "Omni 1.2 Flash"))
 
     items: list[dict] = []
     md_lines = [
         f"# Google Flow (Ultra 积分池) 批量生成任务清单 — {data.get('title', '')}",
         "",
-        "将下列镜头依次提交至 **Google Flow (`https://flow.google.com`)**（可由 Antigravity `browser` 子智能体在已登录的 Google AI Ultra 账号中辅助执行），下载成片后保存到对应目标路径，再运行 `build_video.py` 一键合片。",
+        "将下列镜头按 **每批 3–4 镜** 提交至 **Google Flow (`https://flow.google.com`)**（由 Antigravity `browser` 子智能体在已登录的 Google AI Ultra 账号中执行；扣分前先向用户确认总点数），下载 `1080p 已高清重塑` 并逐镜归档后运行 `build_video.py`。",
         "",
     ]
     total_credits = 0
@@ -372,16 +312,20 @@ def export_google_flow_queue(script_path: Path, data: dict, subjects_map: dict[s
         if visual.get("type") != "ai_video":
             continue
         sid = str(sc.get("id", f"{idx:02d}"))
-        tier = str(visual.get("tier") or default_tier).lower()
-        credits = FLOW_ULTRA_CREDITS_PER_CLIP.get(tier, 10)
-        total_credits += credits
+        tier = str(visual.get("tier") or ("lite" if "lite" in default_model.lower() else "omni")).lower()
+        req_dur = float(visual.get("flow_duration_sec") or sc.get("duration") or 8.0)
+        flow_sec, gen_c, up_c = estimate_flow_clip_credits(req_dur, tier=tier)
+        clip_total = gen_c + up_c
+        total_credits += clip_total
         out_rel = str(visual.get("generated_video") or f"work/generated_videos/scene_{sid}.mp4")
         refs = [str(p) for p in collect_reference_images(sc, subjects_map, project_dir)]
         prompt = build_scene_prompt(sc, style_bible)
+        model_label = "Veo 3.1 - Lite" if tier == "lite" else default_model
         item = {
             "scene_id": sid,
-            "tier": tier,
-            "estimated_ultra_credits": credits,
+            "flow_model": model_label,
+            "flow_duration_sec": flow_sec,
+            "estimated_ultra_credits_1080p": clip_total,
             "reference_images": refs,
             "first_frame": str(project_dir / visual["first_frame"]) if visual.get("first_frame") else "",
             "prompt": prompt,
@@ -391,9 +335,9 @@ def export_google_flow_queue(script_path: Path, data: dict, subjects_map: dict[s
         items.append(item)
         md_lines.extend(
             [
-                f"## 镜头 {sid} ({sc.get('label', '')}) — 推荐档位: `Veo {tier.upper()}` (~{credits} Ultra 积分)",
+                f"## 镜头 {sid} ({sc.get('label', '')}) — `{model_label}` · `{flow_sec}s` (~{clip_total} Ultra 积分含 1080p)",
                 f"- **目标保存路径**: `{out_rel}`",
-                f"- **参考主体图**: {', '.join(refs) if refs else '无'}",
+                f"- **参考主体图**: {', '.join(refs) if refs else '站内 cast_sheet / 无'}",
                 f"- **视频提示词**:",
                 f"  > {prompt}",
                 "",
@@ -411,6 +355,7 @@ def export_google_flow_queue(script_path: Path, data: dict, subjects_map: dict[s
 def estimate_cost(data: dict) -> dict:
     prod = data.get("production", {})
     default_tier = str(prod.get("veo_tier", "fast")).lower()
+    default_flow_tier = "lite" if "lite" in str(prod.get("flow_model", "")).lower() else "omni"
     with_audio = bool(prod.get("generate_audio", False))
     out_res = str(data.get("output_resolution") or prod.get("output_resolution") or "1080p").lower()
     price_table = VEO_API_PRICE_PER_SEC_AUDIO if with_audio else VEO_API_PRICE_PER_SEC_NO_AUDIO
@@ -418,19 +363,24 @@ def estimate_cost(data: dict) -> dict:
     clips = 0
     total_sec = 0.0
     api_usd = 0.0
-    flow_ultra_credits = 0
+    flow_gen_credits = 0
+    flow_1080p_upscale = 0
     for sc in data.get("scenes", []):
         v = sc.get("visual", {})
         if v.get("type") != "ai_video":
             continue
         clips += 1
-        dur = float(sc.get("duration", 6.0))
-        clip_sec = 8 if dur > 6.2 else (6 if dur > 4.2 else 4)
-        tier = str(v.get("tier") or default_tier).lower()
-        total_sec += clip_sec
-        api_usd += clip_sec * price_table.get(tier, 0.10)
-        flow_ultra_credits += FLOW_ULTRA_CREDITS_PER_CLIP.get(tier, 10)
+        dur = float(v.get("flow_duration_sec") or sc.get("duration") or 8.0)
+        api_sec = 8 if dur > 6.2 else (6 if dur > 4.2 else 4)
+        api_tier = str(v.get("tier") or default_tier).lower()
+        flow_tier = "lite" if str(v.get("tier", "")).lower() == "lite" else default_flow_tier
+        flow_sec, gen_c, up_c = estimate_flow_clip_credits(dur, tier=flow_tier)
+        total_sec += flow_sec
+        api_usd += api_sec * price_table.get(api_tier, 0.10)
+        flow_gen_credits += gen_c
+        flow_1080p_upscale += up_c
 
+    flow_1080p_total = flow_gen_credits + flow_1080p_upscale
     flow_4k_upscale_extra = clips * 50
     return {
         "ai_video_scenes": clips,
@@ -438,13 +388,14 @@ def estimate_cost(data: dict) -> dict:
         "target_output_resolution": out_res,
         "audio_enabled_in_video_model": with_audio,
         "google_flow_ultra_credits_est": {
-            "single_pass": flow_ultra_credits,
-            "1080p_free_upscale_single_pass": flow_ultra_credits,
-            "1080p_with_1_5x_retries": int(round(flow_ultra_credits * 1.5)),
+            "single_pass_720p": flow_gen_credits,
+            "1080p_upscale_extra": flow_1080p_upscale,
+            "single_pass_1080p": flow_1080p_total,
+            "1080p_with_1_5x_retries": int(round(flow_1080p_total * 1.5)),
             "4k_upscale_extra": flow_4k_upscale_extra,
-            "4k_total_single_pass": flow_ultra_credits + flow_4k_upscale_extra,
-            "pct_of_10000_monthly_ultra_1080p": round(flow_ultra_credits / 10000 * 100, 2),
-            "pct_of_10000_monthly_ultra_4k": round((flow_ultra_credits + flow_4k_upscale_extra) / 10000 * 100, 2),
+            "4k_total_single_pass": flow_gen_credits + flow_4k_upscale_extra,
+            "pct_of_10000_monthly_ultra_1080p": round(flow_1080p_total / 10000 * 100, 2),
+            "pct_of_10000_monthly_ultra_4k": round((flow_gen_credits + flow_4k_upscale_extra) / 10000 * 100, 2),
         },
         "google_veo_api_usd_est": {
             "single_pass": round(api_usd, 2),
@@ -465,13 +416,12 @@ def main() -> int:
     parser.add_argument(
         "--provider",
         default="auto",
-        choices=["auto", "google_veo_gemini", "google_veo_vertex", "google_flow", "volcengine_seedance", "kenburns"],
+        choices=["auto", "google_veo_gemini", "google_veo_vertex", "google_flow", "volcengine_seedance"],
     )
     parser.add_argument("--concurrency", type=int, default=0, help="Override MAX_CONCURRENCY (default from script/env or 4)")
     parser.add_argument("--retries", type=int, default=2, help="Max retries per failed scene")
     parser.add_argument("--scenes", default="", help="Comma-separated scene IDs to process (e.g. '01,03')")
     parser.add_argument("--force", action="store_true", help="Regenerate even if target MP4 already exists")
-    parser.add_argument("--fallback-kenburns", action="store_true", help="If no live API key, render Ken Burns preview clips")
     parser.add_argument("--estimate-only", action="store_true", help="Print cost & Ultra credit estimate without generating")
     args = parser.parse_args()
 
@@ -483,7 +433,6 @@ def main() -> int:
     prod_cfg = data.get("production", {})
     style_bible = str(data.get("style_bible", ""))
     aspect_ratio = str(data.get("aspect_ratio", "16:9"))
-    fps = int(data.get("fps", 24))
 
     est = estimate_cost(data)
     if args.estimate_only:
@@ -492,8 +441,6 @@ def main() -> int:
 
     provider_req = args.provider if args.provider != "auto" else str(prod_cfg.get("video_provider") or os.environ.get("GOOGLE_VIDEO_BACKEND", "auto"))
     provider = resolve_provider(provider_req)
-    if provider == "google_flow" and args.fallback_kenburns:
-        provider = "kenburns"
 
     subjects_map: dict[str, Path] = {}
     for sub in data.get("subjects", []):
@@ -508,7 +455,7 @@ def main() -> int:
                 {
                     "provider": "google_flow",
                     "status": "queue_exported",
-                    "note": "未检测到 GEMINI_API_KEY / Vertex 凭据，已导出 Google Flow (Ultra 10,000 积分池) 批量任务清单。也可加 --fallback-kenburns 先行离线预览，或在 .env 填入 GEMINI_API_KEY 走全自动并发 API。",
+                    "note": "已导出 Google Flow Ultra（Omni 1.2 Flash 3-15s）任务清单，请按 flow-scene-continuity 技能先确认点数再分批生成；如需无人值守 API 并发可在 .env 配置 GEMINI_API_KEY。",
                     **info,
                     "estimate": est,
                 },
@@ -540,7 +487,7 @@ def main() -> int:
             continue
         tasks.append((sc, out_path, sid))
 
-    print(f"[Video Engine] Provider={provider} | Concurrency={concurrency} | Pending={len(tasks)} | Est={est['google_veo_api_usd_est']['single_pass']} USD / {est['google_flow_ultra_credits_est']['single_pass']} Flow credits")
+    print(f"[Video Engine] Provider={provider} | Concurrency={concurrency} | Pending={len(tasks)} | Est={est['google_veo_api_usd_est']['single_pass']} USD / {est['google_flow_ultra_credits_est']['single_pass_1080p']} Flow credits (1080p)")
 
     def worker(sc: dict, out_path: Path, sid: str) -> dict:
         last_err: Exception | None = None
@@ -554,8 +501,6 @@ def main() -> int:
                     meta = generate_via_google_veo(sc, out_path, project_dir, subjects_map, style_bible, aspect_ratio, prod_cfg, use_vertex=True)
                 elif provider == "volcengine_seedance":
                     meta = generate_via_volcengine_seedance(sc, out_path, project_dir, style_bible, aspect_ratio)
-                elif provider == "kenburns":
-                    meta = generate_via_kenburns_fallback(sc, out_path, project_dir, aspect_ratio, fps=fps)
                 else:
                     raise ValueError(f"Unsupported provider: {provider}")
                 job_state["scenes"][sid] = {"status": "done", "path": str(out_path.relative_to(project_dir)), **meta}

@@ -103,8 +103,6 @@ def main() -> int:
     has_gemini_key = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
     has_vertex = bool(os.environ.get("GOOGLE_CLOUD_PROJECT")) and detect_gcloud_auth()
     has_volc = bool(os.environ.get("VOLCENGINE_API_KEY"))
-    has_kling = bool(os.environ.get("KLING_ACCESS_KEY"))
-    has_runway = bool(os.environ.get("RUNWAYML_API_SECRET"))
 
     forced_backend = os.environ.get("GOOGLE_VIDEO_BACKEND", "auto").strip().lower()
     if forced_backend == "google_flow":
@@ -117,10 +115,6 @@ def main() -> int:
         active_engine = "google_veo_vertex"
     elif has_volc:
         active_engine = "volcengine_seedance"
-    elif has_kling:
-        active_engine = "kling"
-    elif has_runway:
-        active_engine = "runway"
     else:
         active_engine = "google_flow_ultra"
 
@@ -133,38 +127,39 @@ def main() -> int:
         },
         "video_engines": {
             "recommended_active": active_engine,
+            "google_flow_ultra": {
+                "configured": True,
+                "priority": 1,
+                "note": "默认零额外 API 费路径：Google Flow Ultra（Omni 1.2 Flash 3-15s + 站内 0 积分 Nano Banana 2.1 人物卡）",
+            },
             "google_veo_gemini": {
                 "configured": has_gemini_key,
                 "env_var": "GEMINI_API_KEY",
-                "priority": 1,
-                "note": "Google 官方 Gemini API Veo 3.1（支持主体一致性 referenceImages + 并发 API）",
+                "priority": 2,
+                "note": "可选路径 B：Gemini API Veo 3.1（支持主体一致性 referenceImages + 并发 API）",
             },
             "google_veo_vertex": {
                 "configured": has_vertex,
                 "env_var": "GOOGLE_CLOUD_PROJECT + gcloud auth",
-                "priority": 2,
-                "note": "Google Cloud Vertex AI 企业账单通道",
-            },
-            "google_flow_ultra": {
-                "configured": True,
                 "priority": 3,
-                "note": "可通过导出 Flow 任务队列 + Antigravity 浏览器配合 Google AI Ultra 10,000 积分池使用",
+                "note": "可选路径 B：Google Cloud Vertex AI 企业账单通道",
             },
             "volcengine_seedance": {"configured": has_volc, "env_var": "VOLCENGINE_API_KEY", "priority": 4},
-            "kling": {"configured": has_kling, "env_var": "KLING_ACCESS_KEY", "priority": 5},
-            "runway": {"configured": has_runway, "env_var": "RUNWAYML_API_SECRET", "priority": 6},
         },
         "voice_and_audio": {
-            "edge_tts": {"available": check_module("edge_tts"), "purpose": "免费高质量中文配音"},
+            "gemini_3_8_tts": {
+                "configured": has_gemini_key,
+                "model": "gemini-3.8-flash-lite-tts",
+                "purpose": "默认免费自然人声中文旁白（v1beta Interactions API，Free Tier $0，连续合成零跳变）",
+            },
+            "edge_tts": {"available": check_module("edge_tts"), "purpose": "离线兜底配音（无 GEMINI_API_KEY 时自动回退）"},
             "faster_whisper": {"available": check_module("faster_whisper"), "purpose": "本地快速录音转文字"},
-            "boss_voice_clone_fish": {"configured": bool(os.environ.get("FISH_AUDIO_API_KEY"))},
-            "boss_voice_clone_elevenlabs": {"configured": bool(os.environ.get("ELEVENLABS_API_KEY"))},
         },
         "multimodal_review": {
-            "mode": "gemini_api" if (has_gemini_key and check_module("google.genai")) else "gemini_web_proxy",
+            "mode": "flagship_api_and_chunks" if (has_gemini_key and check_module("google.genai")) else "flagship_read_file_chunks",
             "google_genai_sdk": check_module("google.genai"),
             "gemini_api_key_configured": has_gemini_key,
-            "note": "有 GEMINI_API_KEY + google-genai 自动 API 审片；否则 review_video.py 自动压出 <15MB 代理片供 Ultra 免费 gemini.google.com 审片",
+            "note": "严禁降级 flash-lite；review_video.py 自动导出 <=6MB 540p 分段代理片供当前旗舰模型与独立只读 QA 子代理（Model='inherit'）直接 read_file 连看带听",
         },
         "cjk_font": find_cjk_font(),
     }

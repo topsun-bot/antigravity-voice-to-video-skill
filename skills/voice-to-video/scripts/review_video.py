@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Gemini audio-visual multimodal video reviewer & <15MB proxy generator.
+"""Flagship-only Gemini audio-visual reviewer & <=6MB segmented proxy generator (v4.1).
 
-Supports two zero-friction workflows:
-1. API mode (automatic when GEMINI_API_KEY/GOOGLE_API_KEY and `google-genai` are available):
-   uploads the video (or lightweight proxy) via Files API, waits until ACTIVE, runs
-   multimodal audio+video review with `gemini-4-hydrogen` (or `--model`), and writes
-   `<out-dir>/review_report.md`.
-2. Zero-extra-cost Ultra Web mode (default when no API key is configured, or `--no-api`):
-   compresses a crisp <15MB 720p/15fps proxy MP4 with clean audio preserved, writes the
-   strict review prompt to `<out-dir>/review_prompt.txt`, and prints ready-to-upload
-   instructions for `https://gemini.google.com/` (included with Google AI Ultra).
+Supports two zero-downgrade QA workflows (NEVER downgrades to flash-lite):
+1. Flagship read_file + Independent QA mode (always generated for videos >90s via --chunk-seconds 65):
+   exports crisp <=6MB 540p/128k AAC review segments (`review_part*.mp4`) plus a <15MB whole proxy
+   and writes the strict 12-dimension review prompt to `<out-dir>/review_prompt_<mode>.txt`, ready
+   for direct `read_file` watching & listening by the flagship model and independent `research` QA
+   subagent (`Model="inherit"`, zero round cap until unconditional `VERDICT: PASS`).
+2. Flagship API mode (automatic when GEMINI_API_KEY/GOOGLE_API_KEY and `google-genai` are available):
+   uploads via Files API and runs flagship multimodal review (`gemini-4-hydrogen` / `gemini-4-argon`
+   only — never flash-lite), writing `<out-dir>/review_report_<mode>.md`.
 """
 
 from __future__ import annotations
@@ -335,7 +335,7 @@ def parse_args() -> argparse.Namespace:
         "--mode",
         choices=["qc", "raw"],
         default="qc",
-        help="Review mode: 'qc' (10-point finished video audit) or 'raw' (2s footage screening).",
+        help="Review mode: 'qc' (strict 10/12-dimension finished video audit) or 'raw' (2s footage screening).",
     )
     parser.add_argument(
         "--out-dir",

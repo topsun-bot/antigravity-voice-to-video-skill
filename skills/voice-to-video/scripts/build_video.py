@@ -6,8 +6,8 @@ Supports:
   - Per-scene top-left translucent chapter badge ("PART 01 · ...")
   - Cinema rounded translucent dark pill subtitles (`subtitles.style = "cinema_pill"`)
     or classic ASS outline subtitles (`subtitles.style = "ass"`)
-  - Auto BGM ducking + EBU R128 loudness normalization
-  - Storyboard contact sheet + per-scene midpoint frames for visual QC
+  - Exact-length EBU R128 static-gain mastering (zero loudnorm+amix truncation), smooth BGM fades, and `visual.hflip`
+  - Storyboard contact sheet + cut-point ±3f QC sheet for visual verification
 """
 
 from __future__ import annotations
