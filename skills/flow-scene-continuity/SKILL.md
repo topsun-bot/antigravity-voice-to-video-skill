@@ -8,7 +8,7 @@ description: >-
   clean-plate compositing, p=speech_edit boundary, and 1080p/4K archiving.
 ---
 
-# Google Flow 制片与连续性操控规范（唯一真相源 · v4.1）
+# Google Flow 制片与连续性操控规范（唯一真相源 · v4.2）
 
 本技能统一定义在 **`https://flow.google.com/`** 内进行全流程 AI 视频制片的操作规范与避坑红线（通过 Antigravity `browser` 子智能体 `Model: "flash"` 执行，零额外 API 费用）。
 
@@ -65,10 +65,10 @@ description: >-
 
 ---
 
-## 5. 硬边界红线：禁止上传真人视频走 Flow 网页端 V2V
+## 5. V2V 上传边界：真人 `.mp4` 禁传 vs 无声 3D 灰模 `.mp4` 可用
 
-- **实测硬拦截**：Google Flow 网页端对上传的真人 `.mp4` 强执行 **`p=speech_edit`** 拦截；即便提前用 `ffmpeg -an` 剥离全部音轨，也会因网页端缺少无声开关而报 `音频生成失败`。
-- **正确解法**：遇到参考视频/舞蹈 MV 翻拍，直接本地跑 `prep_v2v_segments.py` 提取完整原音轨（`master_audio.m4a`）和全片分镜接触表 → 在 Flow 内**仅挂载角色参考图**用 `Omni 1.2 Flash` 生成高动态分镜 → `build_video.py` 用 `bgm.replace_audio: true` 直贴完整原音轨。
+- **真人实拍 / 带人声 `.mp4`（硬拦截）**：Google Flow 网页端对上传的真人 `.mp4` 强执行 **`p=speech_edit`** 拦截；即便提前用 `ffmpeg -an` 剥离全部音轨，也会因网页端缺少无声开关而报 `音频生成失败`。遇到真人参考视频/舞蹈 MV 翻拍，直接本地跑 `prep_v2v_segments.py` 提取完整原音轨（`master_audio.m4a`）和全片分镜接触表 → 在 Flow 内**仅挂载角色参考图**用 `Omni 1.2 Flash` 生成 → `build_video.py` 用 `bgm.replace_audio: true` 直贴完整原音轨。
+- **无声 3D 灰模 / Blender Previs `.mp4`（`-an`，非真人素模/机甲/载具/场景）**：可走 Flow `Omni 1.2 Flash` V2V 精确锁定运镜、空间布局与多镜切点（步骤见 `voice-to-video/references/v2v-3d-pipeline.md`）。因受保护认证页禁止浏览器自动化上传，需将无声 `.mp4` 放至 `browser_sandbox/uploads/` 后请用户在 Flow 面板手动点击 1 次 `上传媒体`，再配合参考卡与提示词提交生成。
 
 ---
 

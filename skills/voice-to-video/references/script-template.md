@@ -96,6 +96,7 @@
 | `scenes[].subtitle_lines` | 手工自然意群字幕断行 | 可选字符串数组；配置后严格按数组逐行显示，彻底杜绝自动折行把“传感器”“最大限度”等词从中间拆断。 |
 | `visual.hflip` | 水平镜像开关（0 积分修左右手） | 默认 `false`；无文字/无方向盘镜头若佩戴戒指或朝向反了，设为 `true` 零损修复（同房间连续多镜成组镜像保持轴线）。 |
 | `visual.native_audio_volume` | 旁白模式下原生环境音效音量 | 默认 `0.18`（搭配 `amix normalize=0` 精准混音，保留真实脚步/瓷杯/微风声景又不压低旁白响度）。 |
+| `visual.production_route` | 单镜生片路线（v4.2） | 可选 `flow_ingredients`（默认素材生片）/ `flow_v2v_3d`（3D 灰模 V2V，配套填写 `visual.greybox_video` 指向无声 24fps 灰模 `.mp4`）。 |
 
 ## 支持的 `visual.type` 类型
 

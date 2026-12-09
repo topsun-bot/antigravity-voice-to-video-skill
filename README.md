@@ -1,4 +1,4 @@
-# Antigravity Voice-to-Video & Google Flow Plugin (v4.1)
+# Antigravity Voice-to-Video & Google Flow Plugin (v4.2)
 
 [![Antigravity Plugin](https://img.shields.io/badge/Google%20Antigravity-Plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
@@ -7,7 +7,12 @@
 
 ---
 
-## v4.1 核心升级亮点
+## v4.2 新增：3D 灰模 V2V 工作流与 Colab 4K 60fps 升级
+
+- **3D 灰模 V2V 流水线（`references/v2v-3d-pipeline.md`）**：明确区分「真人实拍 `.mp4`（触发 `p=speech_edit`）」与「无声 3D 灰模 `.mp4`（`-an`）」，补齐「Colab `Hunyuan3D-2` 生成 `.glb` → Blender 无头灰模预演 → Flow `Omni 1.2 Flash` V2V 渲染」的标准步骤；
+- **流式 Colab 4K 60fps 升级脚本（`scripts/colab_4k60_upscale.py`）**：纯 PyTorch `Real-ESRGAN general-x4v3`（零 `basicsr` 依赖）+ 切点感知 `Practical-RIFE v4.25` 2 帧滑窗流式插帧超分，可选替代 Flow 付费 4K。
+
+## v4.1 核心能力
 
 - **开拍前强制对齐 + 点数闸门（硬规则）**：
   - **哪怕用户已提供完整文案 / PPT / 参考视频**，在写 `script.json` 或生成任何素材前，必须先合并发起 **1 次 `ask_question`** 对齐 4 项核心偏好：**画风方向（文案内容 ≠ 视觉风格，必给 2–3 个反差选项）、输出画质（默认推荐 `1080p` vs `4K`）、字幕开关、配音与音色方案**；
@@ -49,11 +54,11 @@ bash ~/.gemini/config/plugins/antigravity-voice-to-video-skill/skills/voice-to-v
 
 ---
 
-## 插件结构（v4.1 极简目录）
+## 插件结构（v4.2 极简目录）
 
 ```text
 .
-├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.1.0)
+├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.2.0)
 ├── rules/
 │   └── AGENTS.md                          # 极简全局铁律（强制 4 轴对齐 / 点数确认 / 免费自然配音 / 无上限旗舰审片 / 安全边界）
 ├── skills/
@@ -62,12 +67,13 @@ bash ~/.gemini/config/plugins/antigravity-voice-to-video-skill/skills/voice-to-v
 │   │   ├── examples/sample-script.json
 │   │   ├── references/
 │   │   │   ├── director-playbooks.md      # 4 轴定调卡、4 类题材语法、MV 先定曲与零成本/局部修补阶梯
+│   │   │   ├── v2v-3d-pipeline.md         # 3D 灰模 V2V（Hunyuan3D-2 + Blender + Flow V2V）与 Colab 4K60 操作指南
 │   │   │   ├── prompt-craft.md            # 6 要素提示词、防色彩漂移尾句、16 大穿帮避坑（含左右手与防厘米乱码）
 │   │   │   ├── video-review-prompt.md     # 12 维旗舰级连看带听审片 & 2 秒素材粗筛（无上限、禁降级）
-│   │   │   ├── script-template.md         # script.json v2.1 完整字段规范（含 Gemini TTS / subtitle_lines / hflip）
+│   │   │   ├── script-template.md         # script.json 完整字段规范（含 production_route / Gemini TTS / subtitle_lines / hflip）
 │   │   │   └── google-video-engines.md    # Gemini API / Vertex AI / Seedance 并发后端
-│   │   └── scripts/                       # generate_tts.py / build_video.py / review_video.py / prep_v2v_segments.py / ...
-│   ├── flow-scene-continuity/             # Google Flow 唯一真相源（点数确认 / 0 积分定妆照 / Omni 1.2 / 冷静节流 / Inline Edit）
+│   │   └── scripts/                       # generate_tts.py / build_video.py / review_video.py / prep_v2v_segments.py / colab_4k60_upscale.py / ...
+│   ├── flow-scene-continuity/             # Google Flow 唯一真相源（点数确认 / 0 积分定妆照 / Omni 1.2 / 3D 灰模 V2V 边界 / Inline Edit）
 │   │   └── SKILL.md
 │   └── flow-sync/                         # 手动触发 /flow-sync：零积分只读巡检 Flow 界面改版
 │       ├── SKILL.md
