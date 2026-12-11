@@ -1,7 +1,7 @@
 {
   "name": "antigravity-voice-to-video-skill",
-  "version": "4.2.0",
-  "description": "Progressive-disclosure Google Flow Ultra (Omni 1.2 Flash / 3D-Greybox V2V / Veo 3.1 Lite) & Colab 4K60 cinematic video production plugin for Google Antigravity — enforces mandatory pre-flight 4-axis alignment & credit checkpoints, 3D greybox V2V workflow (Hunyuan3D-2 + Blender + Flow V2V + Colab 4K60), free unified Gemini 3.8 TTS, zero-round-cap flagship QA, and 1080p/4K NLE assembly.",
+  "version": "4.3.0",
+  "description": "Progressive-disclosure Google Flow Ultra (Omni 1.2 Flash / 3D-Greybox V2V / Nano Banana 3 / Veo 3.1 Lite) & Colab 4K60 cinematic video production plugin for Google Antigravity — enforces mandatory pre-flight 4-axis alignment & credit checkpoints, 3D greybox V2V workflow (Hunyuan3D-2 + Blender + Flow V2V + Colab 4K60), Nano Banana 3 character/layer/cutout sheets, free unified Gemini 3.8 TTS, zero-round-cap flagship QA, and 1080p/4K NLE assembly.",
   "author": {
     "name": "TOPSUN-BOT",
     "url": "https://github.com/topsun-bot"

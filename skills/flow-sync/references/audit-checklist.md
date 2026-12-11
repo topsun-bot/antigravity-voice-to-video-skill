@@ -6,7 +6,7 @@
    - URL: `https://flow.google.com/`
    - Check: Top-right profile avatar, `ULTRA`/`PRO` badge, `+ New project` / `新建项目` button, no unexpected redirect loop.
 2. **Changelogs & Model Lineup**
-   - Check: Recent model additions or retirements (primary: `Omni 1.2 Flash`, `Veo 3.1 - Lite`, `Nano Banana 2.1`; confirm retirement status of legacy `Veo 3.1 Fast/Quality` and `Omni 1.1 Flash`).
+   - Check: Recent model additions or retirements (primary: `Omni 1.2 Flash`, `Veo 3.1 - Lite`, `Nano Banana 3` [plus live credit badge / `Nano Banana 2.1` status]; confirm retirement status of legacy `Veo 3.1 Fast/Quality` and `Omni 1.1 Flash`).
 3. **Composer Modes & Manual Toggle**
    - Check: Exact labels for Image mode, Video -> Frames, Video -> Ingredients, and `Flow Agent` ON/OFF toggle.
 4. **Live Credit Indicator**

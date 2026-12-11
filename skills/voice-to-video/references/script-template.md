@@ -27,7 +27,7 @@
   "subjects": [
     {
       "id": "cast_sheet",
-      "name": "统一多造型人物参考卡（站内 Nano Banana 2.1 0 积分生成）",
+      "name": "统一多造型人物参考卡（站内 Nano Banana 3 生成）",
       "role": "character_sheet",
       "description": "Three full-body studio looks on neutral light-grey background...",
       "reference_image": "work/cast_sheet.jpg"

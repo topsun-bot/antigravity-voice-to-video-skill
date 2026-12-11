@@ -130,7 +130,7 @@ def main() -> int:
             "google_flow_ultra": {
                 "configured": True,
                 "priority": 1,
-                "note": "默认零额外 API 费路径：Google Flow Ultra（Omni 1.2 Flash 3-15s + 站内 0 积分 Nano Banana 2.1 人物卡）",
+                "note": "默认零额外 API 费路径：Google Flow Ultra（Omni 1.2 Flash 3-15s + 站内 Nano Banana 3 人物卡）",
             },
             "google_veo_gemini": {
                 "configured": has_gemini_key,

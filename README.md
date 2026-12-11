@@ -1,11 +1,16 @@
-# Antigravity Voice-to-Video & Google Flow Plugin (v4.2)
+# Antigravity Voice-to-Video & Google Flow Plugin (v4.3)
 
 [![Antigravity Plugin](https://img.shields.io/badge/Google%20Antigravity-Plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-面向 **Google Antigravity**（并兼容 Codex 本地技能）的全自动电影级视频制作插件：采用 **「极简主干 + 按需渐进披露 + 单一真相源」** 架构，打通从创意/完整文案策划、本地参考视频/MV 拆解、PPT/PDF 读稿、Google Flow Ultra 深度制片（`Nano Banana 2.1` 0 积分锚定定妆照 + `Omni 1.2 Flash` 15 秒长镜头 + `Inline Video Edit`）到自然人声旁白、广播级本地合片与 **无上限旗舰级独立审片闭环** 的完整链路。
+面向 **Google Antigravity**（并兼容 Codex 本地技能）的全自动电影级视频制作插件：采用 **「极简主干 + 按需渐进披露 + 单一真相源」** 架构，打通从创意/完整文案策划、本地参考视频/MV 拆解、PPT/PDF 读稿、Google Flow Ultra 深度制片（`Nano Banana 3` 锚定定妆照/局部精修/透明底切图 + `Omni 1.2 Flash` 15 秒长镜头与 3D 灰模 V2V + `Inline Video Edit`）到自然人声旁白、广播级本地合片与 **无上限旗舰级独立审片闭环** 的完整链路。
 
 ---
+
+## v4.3 升级：默认图像模型切换至 Nano Banana 3
+
+- **Flow 站内默认切至 `Nano Banana 3`**（支持局部精准改图/蒙版修图、原生透明底 RGBA PNG 抠图与图层拆解；账号尚未推送时自动回退 `Nano Banana 2.1`）；
+- **Gemini API 生图脚本 `scripts/prepare_subjects.py` 默认模型升级为 `gemini-nano-banana-3`**。
 
 ## v4.2 新增：3D 灰模 V2V 工作流与 Colab 4K 60fps 升级
 
@@ -27,7 +32,7 @@
   - 彻底修复 `loudnorm + amix` 单遍叠加导致的片尾截断与 `-6 dB` 响度塌陷，改用 `ebur128` 实测静态增益 + `normalize=0` + 平滑 BGM 淡入淡出 + `alimiter` + 精确 `apad/atrim`，锁定 `abs(video_dur - audio_dur) < 5ms`、响度 `-16 ~ -18.5 LUFS`、`True Peak <= -1.0 dBFS`；
   - 新增 `visual.hflip: true`（零积分镜像修复左右手穿帮，同场景成组镜像保轴线）与 `visual.native_audio_volume`（精准控制原声底噪），同步升级清晰无遮挡默认 ASS 字幕样式。
 - **Google Flow 实战防呆（`flow-scene-continuity` v4.1）**：
-  - 优先在 Flow 内用 `Nano Banana 2.1`（0 积分）出 `cast_sheet` 并严格校验穿戴物左右手；严格单步节奏每批 3–4 镜防人机验证；单元素瑕疵优先用 `Inline Video Edit` 或局部干净背景帧合成修复，再考虑整镜重抽。
+  - 优先在 Flow 内用 `Nano Banana 3` 出 `cast_sheet` 并严格校验穿戴物左右手；严格单步节奏每批 3–4 镜防人机验证；单元素瑕疵优先用 `Inline Video Edit` 或局部干净背景帧合成修复，再考虑整镜重抽。
 
 ---
 
@@ -54,11 +59,11 @@ bash ~/.gemini/config/plugins/antigravity-voice-to-video-skill/skills/voice-to-v
 
 ---
 
-## 插件结构（v4.2 极简目录）
+## 插件结构（v4.3 极简目录）
 
 ```text
 .
-├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.2.0)
+├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.3.0)
 ├── rules/
 │   └── AGENTS.md                          # 极简全局铁律（强制 4 轴对齐 / 点数确认 / 免费自然配音 / 无上限旗舰审片 / 安全边界）
 ├── skills/

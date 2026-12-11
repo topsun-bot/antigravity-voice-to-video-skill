@@ -3,12 +3,12 @@ name: flow-scene-continuity
 description: >-
   Single Source of Truth for operating Google Flow (https://flow.google.com/)
   with Google AI Ultra: Fast-Path auth check, Manual Mode, mandatory pre-spend
-  credit checkpoint, in-Flow 0-credit Nano Banana 2.1 cast_sheet, calm anti-bot
+  credit checkpoint, in-Flow Nano Banana 3 cast_sheet & layer/cutout editing, calm anti-bot
   batching, Omni 1.2 Flash 15s workflow, duration-reset guard, Inline Edit +
   clean-plate compositing, p=speech_edit boundary, and 1080p/4K archiving.
 ---
 
-# Google Flow 制片与连续性操控规范（唯一真相源 · v4.2）
+# Google Flow 制片与连续性操控规范（唯一真相源 · v4.3）
 
 本技能统一定义在 **`https://flow.google.com/`** 内进行全流程 AI 视频制片的操作规范与避坑红线（通过 Antigravity `browser` 子智能体 `Model: "flash"` 执行，零额外 API 费用）。
 
@@ -43,9 +43,10 @@ description: >-
 
 ## 3. 主体一致性：站内 0 积分 `cast_sheet`、Characters 与背景覆盖法
 
-1. **站内 0 积分 `cast_sheet`（彻底规避浏览器上传拦截 · 强烈推荐）**：
+1. **站内 `Nano Banana 3` `cast_sheet`、局部精修与透明底切图（彻底规避浏览器上传拦截 · 强烈推荐）**：
    - Antigravity 浏览器沙盒在 Google 认证页禁止自动化 `setInputFiles` 上传本地图片；
-   - **零人工全自动解法**：先在 Flow 项目内切到 **`图片`（`Nano Banana 2.1`，`16:9`，`x1`，`0 积分`）** 直接生成统一的多造型全身人物参考卡 `cast_sheet`（如左居家装 + 中商务装 + 右配角，均标明饰品佩戴具体手指），下载后用 `read_file` 验图通过，即可直接从站内素材库挂载到全部 **`视频 → 素材 (Ingredients)`** 镜头，无需任何外部文件上传！
+   - **零人工全自动解法**：先在 Flow 项目内切到 **`图片`（默认选 `Nano Banana 3`，若账号未推送则回退 `Nano Banana 2.1`；`16:9`，`x1`，以页面实时点数提示为准）** 直接生成统一的多造型全身人物参考卡 `cast_sheet`（如左居家装 + 中商务装 + 右配角，均标明饰品佩戴具体手指），下载后用 `read_file` 验图通过，即可直接从站内素材库挂载到全部 **`视频 → 素材 (Ingredients)`** 镜头，无需任何外部文件上传！
+   - **Nano Banana 3 实用编辑操作**：局部物件/配色/饰品不符时直接用局部精准改图或蒙版定向修改（背景与主体其余部分保持不动，不必整张重抽）；需前景/背景分离或单图转 3D 时，可直接生成原生透明底 RGBA PNG 或拆分图层。
    - **佩戴手位对齐**：验图时务必按**人物自身左右手**核对戒指/手表/配饰实际落在哪只手（面对镜头时画面右侧 = 人物左手），同步统一所有分镜提示词手位描述，防止模型与参考图打架。
 2. **专用角色建档（Characters）**：也可在 `/project/<id>/character` 为核心主角建档锁定多角度外观，或用 `Collection` 分组管理。
 3. **单参考图跨场景「背景与光影强制覆盖法」**：

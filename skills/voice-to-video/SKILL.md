@@ -8,7 +8,7 @@ description: >-
   1080p/4K NLE assembly, and zero-round-cap non-downgraded audio-visual QA.
 ---
 
-# Voice-to-Video Cinema Pipeline (v4.2)
+# Voice-to-Video Cinema Pipeline (v4.3)
 
 > **三条铁律**：1) 严禁用静态图推拉冒充动态成片；2) **哪怕用户已给完整文案，开拍前也必须先用 1 次 `ask_question` 对齐「画风 + 画质 + 字幕 + 配音」并在扣分前确认点数**；3) 前期分镜审核与成片独立终审均**不设轮次上限、严禁降级 `flash-lite`**，修到无条件 `PASS`（0 P0 / 0 P1）才交付。
 
@@ -50,7 +50,7 @@ PY="$( [ -x "<SKILL_DIR>/.venv/bin/python" ] && echo "<SKILL_DIR>/.venv/bin/pyth
 
 ## Phase 3: 站内 0 积分角色卡 + 点数确认 + 分批真·动态生片
 - **路径 A（默认 · 零额外 API 费）**：严格按 **`flow-scene-continuity`** 技能由 `browser` 子智能体（`Model: "flash"`）操作 `https://flow.google.com/`：
-  1. 先在 Flow 站内用 **`Nano Banana 2.1`（0 积分）** 生成多造型 `cast_sheet` 人物参考卡入库并用 `read_file` 验图（彻底规避浏览器在 Google 登录页的上传拦截）；
+  1. 先在 Flow 站内用 **`Nano Banana 3`**（若当前账号尚未推送则回退 `Nano Banana 2.1`）生成多造型 `cast_sheet` 人物参考卡入库并用 `read_file` 验图（彻底规避浏览器在 Google 登录页的上传拦截；局部细节可直接用 Nano Banana 3 精准局部改图，无需整张重抽）；
   2. **可选 3D 灰模 V2V 路径**（需要精确控制运镜、场景布局或多镜硬切时）：按 [references/v2v-3d-pipeline.md](./references/v2v-3d-pipeline.md) 走「Colab `Hunyuan3D-2` 建 `.glb` → Blender 导出无声 24fps 灰模 `.mp4`（`-an`）→ 灰模预审 → 用户在 Flow 点一次上传后用 `Omni 1.2 Flash` V2V 渲染」；
   3. **开拍前点数确认（`checkpoint` 强门禁）**：向用户展示分镜摘要、人物卡预览及预计/实时消耗点数，获用户确认后再提交扣分视频生成（仅当用户明确要求全自动时跳过）；
   4. **稳步分批 + 2fps 逐批精检**：大项目按 **3–4 镜/批**、提交间隔 8–10 秒稳步推进防风控；每批下载 `1080p 已高清重塑` 后立刻抽 **2fps 逐帧接触表** 检查穿帮与物体守恒，发现缺陷即刻保留旧版备份重拍或 `Inline Video Edit`。

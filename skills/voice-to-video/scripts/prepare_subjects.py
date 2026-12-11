@@ -148,7 +148,7 @@ def call_gemini_image_api(
     output_path: Path,
     reference_paths: list[Path],
     api_key: str,
-    model: str = "gemini-2.5-flash-image-preview",
+    model: str = "gemini-nano-banana-3",
 ) -> None:
     """Generate a consistency-locked image using Google Gemini multimodal image generation API."""
     parts: list[dict] = []
@@ -277,7 +277,7 @@ def main() -> int:
         default="manifest",
         help="manifest: emit tasks for Antigravity image-generator; gemini_api: call Gemini Image API; placeholder: offline cards",
     )
-    parser.add_argument("--model", default="gemini-2.5-flash-image-preview", help="Gemini image model for gemini_api mode")
+    parser.add_argument("--model", default="gemini-nano-banana-3", help="Gemini image model for gemini_api mode (default: gemini-nano-banana-3)")
     parser.add_argument("--concurrency", type=int, default=3)
     parser.add_argument("--force", action="store_true", help="Regenerate even if files exist")
     args = parser.parse_args()

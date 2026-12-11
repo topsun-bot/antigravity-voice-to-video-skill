@@ -1,4 +1,4 @@
-# 3D 灰模 V2V 工作流操作指南 (v4.2)
+# 3D 灰模 V2V 工作流操作指南 (v4.3)
 
 本指南说明如何通过 **「3D 建模（Colab Hunyuan3D-2）→ Blender 灰模预演 → Google Flow V2V 渲染 → 可选 Colab 4K 60fps 升级」** 链路，精确控制镜头运动、场景空间布局与多镜切点。
 
@@ -15,7 +15,7 @@
 
 已有 `.glb` 资产可直接跳至 Step 2；需要从参考图转 3D 网格时：
 
-1. 在 Flow 站内用 `Nano Banana 2.1`（`0` 积分）生成中性灰底、主体无遮挡的设定图，并裁出单个主体视角图（`hero_crops/*.png`）。
+1. 在 Flow 站内用 `Nano Banana 3` 生成中性灰底或原生透明底（RGBA PNG）、主体无遮挡的设定图，并裁出单个主体视角图（`hero_crops/*.png`）。
 2. 启动免费 Colab GPU 会话，运行 `Hunyuan3D-2` 将单图批量转换为 `.glb` 网格，并渲染四视图拼图（`glb_4views.jpg`）确认几何完整。
 3. 将 `.glb` 拉回本地项目目录（如 `work/colab_3d/glbs/`），**立即终止 Colab 会话**并执行 `colab ls` 确认无残留运行实例。
 
