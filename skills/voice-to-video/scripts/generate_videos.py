@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Concurrent multi-engine AI video orchestrator (Google-first priority, v4.1).
+"""Concurrent multi-engine AI video orchestrator (Google-first priority, v4.3).
 
 Priority order in `auto` mode:
-  1. google_veo_gemini   -> Official Gemini API Veo 3.1 (:predictLongRunning + up to 3 referenceImages)
-  2. google_veo_vertex   -> Official Vertex AI Veo 3.1 (gcloud auth)
+  1. google_omni_gemini  -> Official Gemini API Omni 1.2 Flash (Interactions API, 3-15s, up to 6 ref images)
+  2. google_veo_vertex   -> Official Vertex AI Veo 3.1 GA (gcloud auth)
   3. volcengine_seedance -> Optional backup Volcengine Ark / Jimeng Seedance API
   4. google_flow         -> Exports batch queue for Google Flow Ultra (Omni 1.2 Flash 3-15s / Veo 3.1 Lite)
 
@@ -20,6 +20,7 @@ import argparse
 import base64
 import concurrent.futures
 import json
+import mimetypes
 import os
 import shutil
 import subprocess
@@ -78,10 +79,12 @@ def download_binary(url: str, headers: dict[str, str], dest: Path, timeout: int 
 
 def resolve_provider(requested: str) -> str:
     req = requested.strip().lower()
+    if req == "google_veo_gemini":
+        return "google_omni_gemini"
     if req and req != "auto":
         return req
     if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-        return "google_veo_gemini"
+        return "google_omni_gemini"
     if os.environ.get("GOOGLE_CLOUD_PROJECT") and detect_gcloud_auth():
         return "google_veo_vertex"
     if os.environ.get("VOLCENGINE_API_KEY"):
@@ -89,13 +92,118 @@ def resolve_provider(requested: str) -> str:
     return "google_flow"
 
 
-def select_veo_model(tier: str) -> str:
+def select_vertex_veo_model(tier: str) -> str:
     t = tier.lower()
-    if t == "lite":
-        return os.environ.get("VEO_MODEL_LITE", "veo-3.1-lite-generate-preview")
     if t == "quality":
-        return os.environ.get("VEO_MODEL_QUALITY", "veo-3.1-generate-preview")
-    return os.environ.get("VEO_MODEL_FAST", "veo-3.1-fast-generate-preview")
+        return os.environ.get("VERTEX_VEO_MODEL_QUALITY") or os.environ.get("VEO_MODEL_QUALITY", "veo-3.1-generate-001")
+    return os.environ.get("VERTEX_VEO_MODEL_FAST") or os.environ.get("VEO_MODEL_FAST", "veo-3.1-fast-generate-001")
+
+
+def generate_via_gemini_omni(
+    scene: dict,
+    out_path: Path,
+    project_dir: Path,
+    subjects_map: dict[str, Path],
+    style_bible: str,
+    aspect_ratio: str,
+    prod_cfg: dict,
+    timeout_sec: int = 600,
+) -> dict:
+    """Generate video via Gemini API `gemini-omni-1.2-flash` using official google-genai Interactions API."""
+    from google import genai  # type: ignore
+    from google.genai import types  # type: ignore
+
+    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or ""
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is required for google_omni_gemini.")
+
+    model = os.environ.get("GEMINI_VIDEO_MODEL", "gemini-omni-1.2-flash")
+    visual = scene.get("visual", {})
+    resolution = str(visual.get("resolution") or prod_cfg.get("resolution") or "720p").lower()
+    if resolution not in ("360p", "720p", "1080p", "4k"):
+        resolution = "720p"
+
+    dur_raw = float(visual.get("flow_duration_sec") or scene.get("duration", 8.0))
+    clip_sec = max(3, min(15, int(round(dur_raw))))
+    prompt = build_scene_prompt(scene, style_bible)
+
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=timeout_sec * 1000))
+
+    def upload_and_wait(path: Path) -> tuple[str, str]:
+        f = client.files.upload(file=str(path))
+        state = getattr(getattr(f, "state", None), "name", "")
+        deadline = time.time() + 180
+        while state and state != "ACTIVE":
+            if state == "FAILED":
+                raise RuntimeError(f"Gemini Files API processing failed for {path.name}")
+            if time.time() > deadline:
+                raise TimeoutError(f"Timed out waiting for Files API processing: {path.name}")
+            time.sleep(2)
+            f = client.files.get(name=f.name)
+            state = getattr(getattr(f, "state", None), "name", "")
+        uri = getattr(f, "uri", None) or f"https://generativelanguage.googleapis.com/{f.name}"
+        mime = getattr(f, "mime_type", None) or (mimetypes.guess_type(str(path))[0] or "application/octet-stream")
+        return str(uri), str(mime)
+
+    input_parts: list[dict] = []
+
+    kf_rel = str(visual.get("first_frame", "")).strip()
+    lf_rel = str(visual.get("last_frame", "")).strip()
+    kf_path = (project_dir / kf_rel) if kf_rel else None
+    lf_path = (project_dir / lf_rel) if lf_rel else None
+    greybox_rel = str(visual.get("greybox_video") or visual.get("source_video") or "").strip()
+    greybox_path = (project_dir / greybox_rel) if greybox_rel else None
+
+    if kf_path and kf_path.exists():
+        uri, mime = upload_and_wait(kf_path)
+        input_parts.append({"type": "image", "uri": uri, "mime_type": mime})
+        if lf_path and lf_path.exists():
+            l_uri, l_mime = upload_and_wait(lf_path)
+            input_parts.append({"type": "image", "uri": l_uri, "mime_type": l_mime})
+            clip_sec = min(clip_sec, 10)
+            if "starting frame" not in prompt.lower() and "first frame" not in prompt.lower():
+                prompt = f"{prompt} Use the first image as the starting frame and the second image as the final frame."
+        elif "starting frame" not in prompt.lower() and "first frame" not in prompt.lower():
+            prompt = f"{prompt} Use the first image as the starting frame."
+
+    for sid in list(visual.get("subjects", []))[:6]:
+        rp = subjects_map.get(sid)
+        if rp and rp.exists():
+            uri, mime = upload_and_wait(rp)
+            input_parts.append({"type": "image", "uri": uri, "mime_type": mime})
+
+    if greybox_path and greybox_path.exists():
+        v_uri, v_mime = upload_and_wait(greybox_path)
+        input_parts.append({"type": "video", "uri": v_uri, "mime_type": v_mime})
+
+    input_parts.append({"type": "text", "text": prompt})
+
+    video_config = {
+        "type": "video",
+        "delivery": "uri",
+        "aspect_ratio": aspect_ratio if aspect_ratio in ("16:9", "9:16") else "16:9",
+        "duration": f"{clip_sec}s",
+        "resolution": resolution,
+    }
+    interaction = client.interactions.create(
+        model=model,
+        input=input_parts,
+        response_format=video_config,
+    )
+    output_video = getattr(interaction, "output_video", None)
+    if not output_video or not getattr(output_video, "uri", None):
+        raise RuntimeError(f"Gemini Omni completed without output_video (interaction_id={getattr(interaction, 'id', None)})")
+
+    video_bytes = client.files.download(file=output_video.uri)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(video_bytes)
+    return {
+        "provider": "google_omni_gemini",
+        "model": model,
+        "duration_requested": clip_sec,
+        "resolution": resolution,
+        "interaction_id": getattr(interaction, "id", ""),
+    }
 
 
 def build_scene_prompt(scene: dict, style_bible: str) -> str:
@@ -155,7 +263,7 @@ def generate_via_google_veo(
 ) -> dict:
     visual = scene.get("visual", {})
     tier = str(visual.get("tier") or prod_cfg.get("veo_tier", "fast")).lower()
-    model = select_veo_model(tier)
+    model = select_vertex_veo_model(tier)
     resolution = str(prod_cfg.get("resolution", "720p"))
     dur_raw = float(scene.get("duration", 6.0))
     # Veo 3.1 typically supports 4, 6, or 8 second clips; snap cleanly
@@ -262,7 +370,7 @@ def generate_via_volcengine_seedance(
     """Optional backup adapter for Volcengine Ark / Jimeng Seedance Video API."""
     api_key = os.environ["VOLCENGINE_API_KEY"]
     base_url = os.environ.get("VOLCENGINE_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3").rstrip("/")
-    model = os.environ.get("VOLCENGINE_SEEDANCE_MODEL", "doubao-seedance-1-0-pro-250528")
+    model = os.environ.get("VOLCENGINE_SEEDANCE_MODEL", "doubao-seedance-2-5-pro")
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
     visual = scene.get("visual", {})
@@ -416,7 +524,7 @@ def main() -> int:
     parser.add_argument(
         "--provider",
         default="auto",
-        choices=["auto", "google_veo_gemini", "google_veo_vertex", "google_flow", "volcengine_seedance"],
+        choices=["auto", "google_omni_gemini", "google_veo_gemini", "google_veo_vertex", "google_flow", "volcengine_seedance"],
     )
     parser.add_argument("--concurrency", type=int, default=0, help="Override MAX_CONCURRENCY (default from script/env or 4)")
     parser.add_argument("--retries", type=int, default=2, help="Max retries per failed scene")
@@ -495,8 +603,8 @@ def main() -> int:
             try:
                 job_state["scenes"][sid] = {"status": "running", "attempt": attempt, "provider": provider}
                 save_job_state(state_path, job_state)
-                if provider == "google_veo_gemini":
-                    meta = generate_via_google_veo(sc, out_path, project_dir, subjects_map, style_bible, aspect_ratio, prod_cfg, use_vertex=False)
+                if provider in ("google_omni_gemini", "google_veo_gemini"):
+                    meta = generate_via_gemini_omni(sc, out_path, project_dir, subjects_map, style_bible, aspect_ratio, prod_cfg)
                 elif provider == "google_veo_vertex":
                     meta = generate_via_google_veo(sc, out_path, project_dir, subjects_map, style_bible, aspect_ratio, prod_cfg, use_vertex=True)
                 elif provider == "volcengine_seedance":

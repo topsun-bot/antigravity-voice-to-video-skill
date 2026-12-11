@@ -8,8 +8,8 @@ Supports two zero-downgrade QA workflows (NEVER downgrades to flash-lite):
    for direct `read_file` watching & listening by the flagship model and independent `research` QA
    subagent (`Model="inherit"`, zero round cap until unconditional `VERDICT: PASS`).
 2. Flagship API mode (automatic when GEMINI_API_KEY/GOOGLE_API_KEY and `google-genai` are available):
-   uploads via Files API and runs flagship multimodal review (`gemini-4-hydrogen` / `gemini-4-argon`
-   only — never flash-lite), writing `<out-dir>/review_report_<mode>.md`.
+   uploads via Files API and runs flagship multimodal review (`gemini-4-neon` / `gemini-4-carbon` /
+   `gemini-4-hydrogen` only — never flash-lite), writing `<out-dir>/review_report_<mode>.md`.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 PROMPT_DOC = SKILL_DIR / "references" / "video-review-prompt.md"
-DEFAULT_MODEL = "gemini-4-hydrogen"
+DEFAULT_MODEL = "gemini-4-neon"
 
 
 def load_dotenv(start_dir: Path | None = None) -> None:
@@ -276,7 +276,7 @@ def run_gemini_api_review(video_path: Path, prompt: str, model: str) -> str:
 
         # Strictly flagship models only — never silently downgrade QA to lightweight/flash-lite models
         fallback_models = [model] + [
-            m for m in ("gemini-4-hydrogen", "gemini-4-argon") if m != model
+            m for m in ("gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen") if m != model
         ]
         last_err: Exception | None = None
         for idx, cand_model in enumerate(fallback_models):

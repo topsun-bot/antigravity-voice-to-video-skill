@@ -7,14 +7,14 @@
 
 ---
 
-## v4.3 升级：默认图像模型切换至 Nano Banana 3
+## v4.3 升级：Nano Banana 3 + Omni 1.2 Flash API + Gemini 4 Neon 审片
 
-- **Flow 站内默认切至 `Nano Banana 3`**（支持局部精准改图/蒙版修图、原生透明底 RGBA PNG 抠图与图层拆解；账号尚未推送时自动回退 `Nano Banana 2.1`）；
-- **Gemini API 生图脚本 `scripts/prepare_subjects.py` 默认模型升级为 `gemini-nano-banana-3`**。
+- **Flow 站内默认切至 `Nano Banana 3`**（支持局部精准改图/蒙版修图、原生透明底 RGBA PNG 抠图与图层拆解；账号尚未推送时自动回退 `Nano Banana 2.1`），`scripts/prepare_subjects.py` 默认模型升级为 `gemini-nano-banana-3`；
+- **API 后端全面对齐最新 GA 模型**：`scripts/generate_videos.py` 路径 B 由已下线的 Veo 3.1 preview 切换至 **`gemini-omni-1.2-flash`**（Interactions API），`scripts/review_video.py` 审片主模型升级为 **`gemini-4-neon`**（回退 `gemini-4-carbon` / `gemini-4-hydrogen`，严禁降级 `flash-lite`），开源 3D 建模推荐升级为 **`Hunyuan3D-2.1`**。
 
 ## v4.2 新增：3D 灰模 V2V 工作流与 Colab 4K 60fps 升级
 
-- **3D 灰模 V2V 流水线（`references/v2v-3d-pipeline.md`）**：明确区分「真人实拍 `.mp4`（触发 `p=speech_edit`）」与「无声 3D 灰模 `.mp4`（`-an`）」，补齐「Colab `Hunyuan3D-2` 生成 `.glb` → Blender 无头灰模预演 → Flow `Omni 1.2 Flash` V2V 渲染」的标准步骤；
+- **3D 灰模 V2V 流水线（`references/v2v-3d-pipeline.md`）**：明确区分「真人实拍 `.mp4`（触发 `p=speech_edit`）」与「无声 3D 灰模 `.mp4`（`-an`）」，补齐「Colab `Hunyuan3D-2.1` 生成 `.glb` → Blender 无头灰模预演 → Flow `Omni 1.2 Flash` V2V 渲染」的标准步骤；
 - **流式 Colab 4K 60fps 升级脚本（`scripts/colab_4k60_upscale.py`）**：纯 PyTorch `Real-ESRGAN general-x4v3`（零 `basicsr` 依赖）+ 切点感知 `Practical-RIFE v4.25` 2 帧滑窗流式插帧超分，可选替代 Flow 付费 4K。
 
 ## v4.1 核心能力
@@ -63,7 +63,7 @@ bash ~/.gemini/config/plugins/antigravity-voice-to-video-skill/skills/voice-to-v
 
 ```text
 .
-├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.3.0)
+├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.3.1)
 ├── rules/
 │   └── AGENTS.md                          # 极简全局铁律（强制 4 轴对齐 / 点数确认 / 免费自然配音 / 无上限旗舰审片 / 安全边界）
 ├── skills/
@@ -72,7 +72,7 @@ bash ~/.gemini/config/plugins/antigravity-voice-to-video-skill/skills/voice-to-v
 │   │   ├── examples/sample-script.json
 │   │   ├── references/
 │   │   │   ├── director-playbooks.md      # 4 轴定调卡、4 类题材语法、MV 先定曲与零成本/局部修补阶梯
-│   │   │   ├── v2v-3d-pipeline.md         # 3D 灰模 V2V（Hunyuan3D-2 + Blender + Flow V2V）与 Colab 4K60 操作指南
+│   │   │   ├── v2v-3d-pipeline.md         # 3D 灰模 V2V（Hunyuan3D-2.1 + Blender + Flow V2V）与 Colab 4K60 操作指南
 │   │   │   ├── prompt-craft.md            # 6 要素提示词、防色彩漂移尾句、16 大穿帮避坑（含左右手与防厘米乱码）
 │   │   │   ├── video-review-prompt.md     # 12 维旗舰级连看带听审片 & 2 秒素材粗筛（无上限、禁降级）
 │   │   │   ├── script-template.md         # script.json 完整字段规范（含 production_route / Gemini TTS / subtitle_lines / hflip）

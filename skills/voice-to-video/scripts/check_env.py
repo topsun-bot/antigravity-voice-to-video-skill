@@ -110,7 +110,7 @@ def main() -> int:
     elif forced_backend and forced_backend != "auto":
         active_engine = forced_backend
     elif has_gemini_key:
-        active_engine = "google_veo_gemini"
+        active_engine = "google_omni_gemini"
     elif has_vertex:
         active_engine = "google_veo_vertex"
     elif has_volc:
@@ -132,11 +132,11 @@ def main() -> int:
                 "priority": 1,
                 "note": "默认零额外 API 费路径：Google Flow Ultra（Omni 1.2 Flash 3-15s + 站内 Nano Banana 3 人物卡）",
             },
-            "google_veo_gemini": {
+            "google_omni_gemini": {
                 "configured": has_gemini_key,
                 "env_var": "GEMINI_API_KEY",
                 "priority": 2,
-                "note": "可选路径 B：Gemini API Veo 3.1（支持主体一致性 referenceImages + 并发 API）",
+                "note": "可选路径 B：Gemini API Omni 1.2 Flash（Interactions API 3-15s，最多 6 参考图 + Nano Banana 3）",
             },
             "google_veo_vertex": {
                 "configured": has_vertex,

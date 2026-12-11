@@ -17,7 +17,7 @@ description: >-
 | 何时读取 | 文件路径 | 用途 |
 | :--- | :--- | :--- |
 | 开拍定调 / 选题材 / MV 卡点 | [references/director-playbooks.md](./references/director-playbooks.md) | 4 维强制对齐卡、4 类题材语法、MV 先定曲、反塑料味与省积分修复 |
-| 3D 灰模 V2V / Colab 4K60 升级 | [references/v2v-3d-pipeline.md](./references/v2v-3d-pipeline.md) | Hunyuan3D-2 建 `.glb`、Blender 无声灰模预演、Flow V2V 渲染与 Colab 4K60 升级步骤 |
+| 3D 灰模 V2V / Colab 4K60 升级 | [references/v2v-3d-pipeline.md](./references/v2v-3d-pipeline.md) | Hunyuan3D-2.1 建 `.glb`、Blender 无声灰模预演、Flow V2V 渲染与 Colab 4K60 升级步骤 |
 | 写分镜 JSON 字段 | [references/script-template.md](./references/script-template.md) | `script.json` 结构、`visual.hflip`、Gemini TTS 与零拆词字幕配置 |
 | 写镜头英文提示词 | [references/prompt-craft.md](./references/prompt-craft.md) | 6 要素公式、站位锚点、防色彩漂移尾句、16 大 AI 穿帮避坑表 |
 | 用 Google Flow 网页端生片 | 同插件 **`flow-scene-continuity`** 技能 | Flow 全部实操：登录快检、站内 0 积分角色卡、防风控分批、Inline Edit、点数确认 |
@@ -51,7 +51,7 @@ PY="$( [ -x "<SKILL_DIR>/.venv/bin/python" ] && echo "<SKILL_DIR>/.venv/bin/pyth
 ## Phase 3: 站内 0 积分角色卡 + 点数确认 + 分批真·动态生片
 - **路径 A（默认 · 零额外 API 费）**：严格按 **`flow-scene-continuity`** 技能由 `browser` 子智能体（`Model: "flash"`）操作 `https://flow.google.com/`：
   1. 先在 Flow 站内用 **`Nano Banana 3`**（若当前账号尚未推送则回退 `Nano Banana 2.1`）生成多造型 `cast_sheet` 人物参考卡入库并用 `read_file` 验图（彻底规避浏览器在 Google 登录页的上传拦截；局部细节可直接用 Nano Banana 3 精准局部改图，无需整张重抽）；
-  2. **可选 3D 灰模 V2V 路径**（需要精确控制运镜、场景布局或多镜硬切时）：按 [references/v2v-3d-pipeline.md](./references/v2v-3d-pipeline.md) 走「Colab `Hunyuan3D-2` 建 `.glb` → Blender 导出无声 24fps 灰模 `.mp4`（`-an`）→ 灰模预审 → 用户在 Flow 点一次上传后用 `Omni 1.2 Flash` V2V 渲染」；
+  2. **可选 3D 灰模 V2V 路径**（需要精确控制运镜、场景布局或多镜硬切时）：按 [references/v2v-3d-pipeline.md](./references/v2v-3d-pipeline.md) 走「Colab `Hunyuan3D-2.1` 建 `.glb` → Blender 导出无声 24fps 灰模 `.mp4`（`-an`）→ 灰模预审 → 用户在 Flow 点一次上传后用 `Omni 1.2 Flash` V2V 渲染」；
   3. **开拍前点数确认（`checkpoint` 强门禁）**：向用户展示分镜摘要、人物卡预览及预计/实时消耗点数，获用户确认后再提交扣分视频生成（仅当用户明确要求全自动时跳过）；
   4. **稳步分批 + 2fps 逐批精检**：大项目按 **3–4 镜/批**、提交间隔 8–10 秒稳步推进防风控；每批下载 `1080p 已高清重塑` 后立刻抽 **2fps 逐帧接触表** 检查穿帮与物体守恒，发现缺陷即刻保留旧版备份重拍或 `Inline Video Edit`。
 - **路径 B（已配 API Key）**：参考 `references/google-video-engines.md`，并发执行 `prepare_subjects.py` 与 `generate_videos.py --provider auto --concurrency 4`。
