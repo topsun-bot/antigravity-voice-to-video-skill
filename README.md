@@ -1,4 +1,4 @@
-# Antigravity Voice-to-Video & Google Flow Plugin (v4.3)
+# Antigravity Voice-to-Video & Google Flow Plugin (v4.4)
 
 [![Antigravity Plugin](https://img.shields.io/badge/Google%20Antigravity-Plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
@@ -6,6 +6,11 @@
 面向 **Google Antigravity**（并兼容 Codex 本地技能）的全自动电影级视频制作插件：采用 **「极简主干 + 按需渐进披露 + 单一真相源」** 架构，打通从创意/完整文案策划、本地参考视频/MV 拆解、PPT/PDF 读稿、Google Flow Ultra 深度制片（`Nano Banana 3` 锚定定妆照/局部精修/透明底切图 + `Omni 1.2 Flash` 15 秒长镜头与 3D 灰模 V2V + `Inline Video Edit`）到自然人声旁白、广播级本地合片与 **无上限旗舰级独立审片闭环** 的完整链路。
 
 ---
+
+## v4.4 新增：防穿模/防变形两档规则 + 2fps 法医审查
+
+- **防穿模/防变形两档规则（`references/prompt-craft.md`）**：硬规则始终执行（首帧即最终形态、标准视角参考锁比例、同场地统一朝向、多主体锁数量）；默认规则可破例并附补救做法（前景刚体避开运动路径、大遮挡物不出画边、单镜单运镜、固定光源、单首帧镜头只取 0–4 秒）。
+- **2fps 法医审查（`scripts/forensic_sheets.py` + `references/video-review-prompt.md`）**：Gate-2 单镜 20 格 2fps 图定安全窗与 `KEEP_SFX/MUTE_SFX`；Gate-3 成片每 24 秒一页 2fps 分页 + 全切点帧图 + 5fps 疑点特写，按 7 类穿帮逐格核对。
 
 ## v4.3 升级：Nano Banana 3 + Omni 1.2 Flash API + Gemini 4 Neon 审片
 
@@ -63,7 +68,7 @@ bash ~/.gemini/config/plugins/antigravity-voice-to-video-skill/skills/voice-to-v
 
 ```text
 .
-├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.3.1)
+├── plugin.json                            # 标准 Antigravity Plugin 清单 (v4.4.0)
 ├── rules/
 │   └── AGENTS.md                          # 极简全局铁律（强制 4 轴对齐 / 点数确认 / 免费自然配音 / 无上限旗舰审片 / 安全边界）
 ├── skills/
@@ -73,11 +78,11 @@ bash ~/.gemini/config/plugins/antigravity-voice-to-video-skill/skills/voice-to-v
 │   │   ├── references/
 │   │   │   ├── director-playbooks.md      # 4 轴定调卡、4 类题材语法、MV 先定曲与零成本/局部修补阶梯
 │   │   │   ├── v2v-3d-pipeline.md         # 3D 灰模 V2V（Hunyuan3D-2.1 + Blender + Flow V2V）与 Colab 4K60 操作指南
-│   │   │   ├── prompt-craft.md            # 6 要素提示词、防色彩漂移尾句、16 大穿帮避坑（含左右手与防厘米乱码）
-│   │   │   ├── video-review-prompt.md     # 12 维旗舰级连看带听审片 & 2 秒素材粗筛（无上限、禁降级）
+│   │   │   ├── prompt-craft.md            # 6 要素提示词、防色彩漂移尾句、16 大穿帮避坑、防穿模/防变形两档规则
+│   │   │   ├── video-review-prompt.md     # 2fps 法医审查（Gate-2/Gate-3 + 7 类穿帮）& 12 维旗舰级连看带听审片（无上限、禁降级）
 │   │   │   ├── script-template.md         # script.json 完整字段规范（含 production_route / Gemini TTS / subtitle_lines / hflip）
 │   │   │   └── google-video-engines.md    # Gemini API / Vertex AI / Seedance 并发后端
-│   │   └── scripts/                       # generate_tts.py / build_video.py / review_video.py / prep_v2v_segments.py / colab_4k60_upscale.py / ...
+│   │   └── scripts/                       # generate_tts.py / build_video.py / forensic_sheets.py / review_video.py / prep_v2v_segments.py / colab_4k60_upscale.py / ...
 │   ├── flow-scene-continuity/             # Google Flow 唯一真相源（点数确认 / 0 积分定妆照 / Omni 1.2 / 3D 灰模 V2V 边界 / Inline Edit）
 │   │   └── SKILL.md
 │   └── flow-sync/                         # 手动触发 /flow-sync：零积分只读巡检 Flow 界面改版

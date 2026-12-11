@@ -8,7 +8,7 @@ description: >-
   1080p/4K NLE assembly, and zero-round-cap non-downgraded audio-visual QA.
 ---
 
-# Voice-to-Video Cinema Pipeline (v4.3)
+# Voice-to-Video Cinema Pipeline (v4.4)
 
 > **三条铁律**：1) 严禁用静态图推拉冒充动态成片；2) **哪怕用户已给完整文案，开拍前也必须先用 1 次 `ask_question` 对齐「画风 + 画质 + 字幕 + 配音」并在扣分前确认点数**；3) 前期分镜审核与成片独立终审均**不设轮次上限、严禁降级 `flash-lite`**，修到无条件 `PASS`（0 P0 / 0 P1）才交付。
 
@@ -19,10 +19,10 @@ description: >-
 | 开拍定调 / 选题材 / MV 卡点 | [references/director-playbooks.md](./references/director-playbooks.md) | 4 维强制对齐卡、4 类题材语法、MV 先定曲、反塑料味与省积分修复 |
 | 3D 灰模 V2V / Colab 4K60 升级 | [references/v2v-3d-pipeline.md](./references/v2v-3d-pipeline.md) | Hunyuan3D-2.1 建 `.glb`、Blender 无声灰模预演、Flow V2V 渲染与 Colab 4K60 升级步骤 |
 | 写分镜 JSON 字段 | [references/script-template.md](./references/script-template.md) | `script.json` 结构、`visual.hflip`、Gemini TTS 与零拆词字幕配置 |
-| 写镜头英文提示词 | [references/prompt-craft.md](./references/prompt-craft.md) | 6 要素公式、站位锚点、防色彩漂移尾句、16 大 AI 穿帮避坑表 |
+| 写镜头英文提示词 | [references/prompt-craft.md](./references/prompt-craft.md) | 6 要素公式、站位锚点、防色彩漂移尾句、16 大 AI 穿帮避坑表、防穿模/防变形两档规则 |
 | 用 Google Flow 网页端生片 | 同插件 **`flow-scene-continuity`** 技能 | Flow 全部实操：登录快检、站内 0 积分角色卡、防风控分批、Inline Edit、点数确认 |
 | 用 API 并发后端生片 | [references/google-video-engines.md](./references/google-video-engines.md) | Gemini API / Vertex AI / Seedance 并发配置 |
-| 合片后连看带听审片 / 粗筛 | [references/video-review-prompt.md](./references/video-review-prompt.md) | 零降级多模态 10+ 维审片 Prompt、独立终审导演清单与时间戳核验护栏 |
+| 单镜入剪前 / 合片后审片 | [references/video-review-prompt.md](./references/video-review-prompt.md) | 2fps 法医审查（Gate-2 安全窗 / Gate-3 分页 + 7 类穿帮）、零降级多模态审片 Prompt、独立终审导演清单 |
 
 ## 0. 环境自检（`<SKILL_DIR>` 为本 `SKILL.md` 所在目录）
 ```bash
@@ -53,7 +53,7 @@ PY="$( [ -x "<SKILL_DIR>/.venv/bin/python" ] && echo "<SKILL_DIR>/.venv/bin/pyth
   1. 先在 Flow 站内用 **`Nano Banana 3`**（若当前账号尚未推送则回退 `Nano Banana 2.1`）生成多造型 `cast_sheet` 人物参考卡入库并用 `read_file` 验图（彻底规避浏览器在 Google 登录页的上传拦截；局部细节可直接用 Nano Banana 3 精准局部改图，无需整张重抽）；
   2. **可选 3D 灰模 V2V 路径**（需要精确控制运镜、场景布局或多镜硬切时）：按 [references/v2v-3d-pipeline.md](./references/v2v-3d-pipeline.md) 走「Colab `Hunyuan3D-2.1` 建 `.glb` → Blender 导出无声 24fps 灰模 `.mp4`（`-an`）→ 灰模预审 → 用户在 Flow 点一次上传后用 `Omni 1.2 Flash` V2V 渲染」；
   3. **开拍前点数确认（`checkpoint` 强门禁）**：向用户展示分镜摘要、人物卡预览及预计/实时消耗点数，获用户确认后再提交扣分视频生成（仅当用户明确要求全自动时跳过）；
-  4. **稳步分批 + 2fps 逐批精检**：大项目按 **3–4 镜/批**、提交间隔 8–10 秒稳步推进防风控；每批下载 `1080p 已高清重塑` 后立刻抽 **2fps 逐帧接触表** 检查穿帮与物体守恒，发现缺陷即刻保留旧版备份重拍或 `Inline Video Edit`。
+  4. **稳步分批 + Gate-2 2fps 审查**：大项目按 **3–4 镜/批**、提交间隔 8–10 秒稳步推进防风控；每批下载 `1080p 已高清重塑` 后立刻对每条新片跑 `"$PY" "<SKILL_DIR>/scripts/forensic_sheets.py" clip ...`，由独立只读子代理给出安全窗、`NO-GO` 点与 `KEEP_SFX/MUTE_SFX`（见 `references/video-review-prompt.md`），剪辑只用安全窗；安全窗不足 2.5 秒的镜头保留旧版备份后重拍或 `Inline Video Edit`。
 - **路径 B（已配 API Key）**：参考 `references/google-video-engines.md`，并发执行 `prepare_subjects.py` 与 `generate_videos.py --provider auto --concurrency 4`。
 
 ## Phase 4: 精准等长合片 + 无上限零降级三重质检
@@ -61,10 +61,10 @@ PY="$( [ -x "<SKILL_DIR>/.venv/bin/python" ] && echo "<SKILL_DIR>/.venv/bin/pyth
    ```bash
    "$PY" "<SKILL_DIR>/scripts/build_video.py" --script "<project_dir>/script.json" --resolution 1080p  # 或 4k
    ```
-2. **静态双表 + 旗舰分段直读自检**：用 `read_file` 检查 `contact_sheet.jpg`、`cuts_qc.jpg`（`±3 帧`），并运行：
+2. **Gate-3 2fps 分页 + 旗舰分段直读自检**：运行 `"$PY" "<SKILL_DIR>/scripts/forensic_sheets.py" film --input "<project_dir>/output/final.mp4" --out-dir "<project_dir>/work/forensic" --cut-times "<切点秒数>"`（疑似区间再跑 `spot` 补 5fps），用 `read_file` 检查全部 `film_2fps_*.jpg` 与 `cuts_2fps_part*.jpg`，按 7 类必查穿帮逐格核对，并运行：
    ```bash
    "$PY" "<SKILL_DIR>/scripts/review_video.py" --video "<project_dir>/output/final.mp4" --script "<project_dir>/script.json" --chunk-seconds 65
    ```
    - 有 API Key 时仅用旗舰模型审片（**严禁降级 `flash-lite`**）；无论 API 是否可用，均会导出 `<6MB` 分段代理片供当前旗舰模型及独立终审子代理直接 `read_file` 连看带听！
-3. **无上限独立终审导演**：拉起全新只读 `research` 子智能体（`Model: "inherit"`，严禁降级）按 `references/video-review-prompt.md` 全片连看带听审阅所有分段代理片、双表、原始配音 WAV 与母带指标（音画差 `<5ms`、`-16~-18.5 LUFS`、`True Peak <= -1.0 dBFS`、物体/左右手佩戴守恒）。**检出任何 P0/P1 持续修复复审不设轮次上限，拿到无条件 `VERDICT: PASS` 后再交付用户。**
+3. **无上限独立终审导演**：拉起全新只读 `research` 子智能体（`Model: "inherit"`，严禁降级）按 `references/video-review-prompt.md` 全片连看带听审阅所有 2fps 分页、切点帧图、分段代理片、原始配音 WAV 与母带指标（音画差 `<5ms`、`-16~-18.5 LUFS`、`True Peak <= -1.0 dBFS`、物体/左右手佩戴守恒）。**检出任何 P0/P1 持续修复复审不设轮次上限，拿到无条件 `VERDICT: PASS` 后再交付用户。**
 4. **可选 Colab 4K 60fps 升级**：`1080p` 母版验收通过后，可按 `references/v2v-3d-pipeline.md` 在免费 Colab GPU 运行 `scripts/colab_4k60_upscale.py` 升级至 `4K 60fps`（完成后立即销毁 Colab 会话）。

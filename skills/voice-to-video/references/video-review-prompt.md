@@ -1,6 +1,6 @@
-# 零降级多模态音画审片与无上限独立终审规范 (v4.1)
+# 零降级多模态音画审片与无上限独立终审规范 (v4.4)
 
-静态接触表（`contact_sheet.jpg`、`cuts_qc.jpg`）看不清动态形变、也听不到多音字误读、音色跳变和 BGM 盖人声。本规范配合 `scripts/review_video.py` 与独立只读终审导演子代理，完成 **「全片连看带听 + 原始配音 WAV 逐段核验 + 技术母带硬验收」** 闭环。
+单张 1fps 全片缩略图看不清 1 秒内发生的瞬移、穿模和形变，也听不到多音字误读、音色跳变和 BGM 盖人声。本规范配合 `scripts/forensic_sheets.py`（2fps 法医审查）、`scripts/review_video.py` 与独立只读终审导演子代理，完成 **「2fps 逐格穿帮审查 + 全片连看带听 + 原始配音 WAV 逐段核验 + 技术母带硬验收」** 闭环。
 
 > **四条审片铁律（v4.1 强制升级）**：
 > 1. **严禁降级 `flash-lite`**：无论是 `review_video.py` API 通道还是独立只读 `research` 终审导演子代理（固定 `Model: "inherit"`），均严禁降级使用 `flash-lite`；API 遇 503/超时自动改用 `<6MB` 分段代理片由旗舰模型直读（`read_file`）连看带听。
@@ -10,11 +10,52 @@
 
 ---
 
+## 2fps 法医审查（Gate-2 单镜入剪前 / Gate-3 成片终审）
+
+### Gate-2：每条新片入剪前
+```bash
+"$PY" "<SKILL_DIR>/scripts/forensic_sheets.py" clip --input "<project_dir>/work/generated_videos/scene_XX.mp4" --out-dir "<project_dir>/work/forensic"
+```
+输出 `scene_XX_2fps.jpg`（4×5 共 20 格、单格 `480×270`、带时间码）和 `proxy_scene_XX.mp4`（`<5MB` 带声）。交给独立只读子代理（`Model: "inherit"`）同时看图和代理片，每条输出：
+- **安全窗 `[safe_in, safe_out]`**（精确到 0.1 秒）；
+- **`NO-GO` 硬禁止点**（缺陷开始的秒数）；
+- **音频结论 `KEEP_SFX` / `MUTE_SFX`**：含烘焙音乐、合成长音、警报、汽笛、号角的一律 `MUTE_SFX`；
+- 画质分 `/10`。
+
+剪辑只用安全窗内的内容，填回 `script.json` 的 `visual.start` / `duration`。
+
+### Gate-3：成片终审
+```bash
+"$PY" "<SKILL_DIR>/scripts/forensic_sheets.py" film --input "<project_dir>/output/final.mp4" --out-dir "<project_dir>/work/forensic" --cut-times "<各切点秒数，逗号分隔>"
+# 疑似区间补抽 5fps 特写
+"$PY" "<SKILL_DIR>/scripts/forensic_sheets.py" spot --input "<project_dir>/output/final.mp4" --out-dir "<project_dir>/work/forensic" --start <秒> --end <秒>
+```
+输出每 24 秒一页的 `film_2fps_*.jpg`（6×8 共 48 格、单格 `320×180`）、同段 `film_proxy_*.mp4`（`<5MB` 带声）和 `cuts_2fps_part*.jpg`（全部切点 `-2/-1/0/+1` 帧）。穿帮判断以这些分页为准，不用单张 1fps 全片缩略图。
+
+### 7 类必查穿帮
+| # | 类别 | 查什么 |
+| :--- | :--- | :--- |
+| 1 | **背景/世界融化** | 地面、建筑、道路、海面、天空在运动中变成另一种结构 |
+| 2 | **瞬移与凭空生灭** | 物体、人物、车辆、光源/太阳突然跳位、消失或冒出 |
+| 3 | **刚体穿模** | 前景刚体穿过运动主体后又完好出现 |
+| 4 | **主体造型/比例崩坏** | 后半段压扁、偏航塌缩、部件伸长/碎裂/增减，人脸与手部变形 |
+| 5 | **假粒子与凭空特效** | 空中凭空冒火花或火球、烟云碎成均匀波点、物体浮空断开 |
+| 6 | **相邻镜头空间/状态穿帮** | 同场地朝向翻转 180°，冷热、开闭状态倒退，天气或昼夜突变 |
+| 7 | **素材重复** | 同一原始素材在全片出现的次数、同机位小跳帧 |
+
+### 输出格式
+| 时间 `MM:SS.s` | 镜头/素材 | 严重度 `CRITICAL` / `MODERATE` / `MINOR` | 现象 | 处置（安全区间 `[in→out]` 或整条替换） |
+| :--- | :--- | :--- | :--- | :--- |
+
+另列「完全干净的镜头及安全窗」。任一 `CRITICAL` 不得交付；修完按同一标准复审，直到 `0 CRITICAL / 0 MODERATE`。
+
+---
+
 ## 独立只读终审导演必检 12 维清单（Phase 4 `research` 子代理专用）
 
-独立终审导演须通过 `read_file` 直接检查 `contact_sheet.jpg`、`cuts_qc.jpg`、全部分段带音频代理片（`review_part*.mp4`）、字幕文件及（如有旁白）逐条原始 `work/tts/scene_*.wav`，并核对 `ffprobe` / `ebur128` 母带指标：
+独立终审导演须通过 `read_file` 直接检查全部 `film_2fps_*.jpg` 分页、`cuts_2fps_part*.jpg`、全部分段带音频代理片（`film_proxy_*.mp4` / `review_part*.mp4`）、字幕文件及（如有旁白）逐条原始 `work/tts/scene_*.wav`，并核对 `ffprobe` / `ebur128` 母带指标：
 
-1. **动态穿帮与物理形变**：融肢、多指、穿模、物体/特效出界（如投影内粒子飞到墙框外）、中段动作或姿态瞬跳。
+1. **动态穿帮与物理形变**：按上方「7 类必查穿帮」逐项核对，并查融肢、多指、物体/特效出界（如投影内粒子飞到墙框外）、中段动作或姿态瞬跳。
 2. **物体守恒与佩戴左右手一致性（高频 P0）**：核心道具数量全程守恒（餐盘、杯子、牙刷、毯子不凭空增减）；人物佩戴饰品（如智能戒指、手表）**必须全片锁定同一只手同一根手指**，配角手部无冲突戒指。
 3. **角色外貌与服装弧线一致性**：主角与配角人脸跨镜一致，换装逻辑连续（脱外套有交代、不凭空回穿）。
 4. **口型纪律与表情匹配**：非说话镜头角色全程闭嘴不乱张嘴；表情契合当下剧情情绪（如生病发冷不能面带愉悦微笑）。
